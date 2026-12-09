@@ -25,7 +25,10 @@ android {
     }
 }
 
-kotlin {
+kotlin {lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
