@@ -23,10 +23,14 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
-    }
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
@@ -36,11 +40,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
-flutter {android {
-    lint {
-        checkReleaseBuilds = false
-        abortOnError = false
-    }
-}
+flutter {
     source = "../.."
 }
+
