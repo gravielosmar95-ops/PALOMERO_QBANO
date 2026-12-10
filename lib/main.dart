@@ -171,7 +171,10 @@ class HomePage extends StatelessWidget {
 }
 
 class BirdsPage extends StatefulWidget {
-  final List<Map<String,dynamic>> birds,captures;final VoidCallback onAdd,onSave;final ValueChanged<String> onAddCapture;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  final List<Map<String,dynamic>> birds,captures;
+  final VoidCallback onAdd,onSave;
+  final ValueChanged<String> onAddCapture;
+  final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
   const BirdsPage({super.key,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override State<BirdsPage> createState()=>_BirdsPageState();
 }
@@ -180,30 +183,36 @@ class _BirdsPageState extends State<BirdsPage>{
   @override Widget build(BuildContext context){
     final filtered=widget.birds.where((b)=>('${b['name']} ${b['ring']}').toLowerCase().contains(query.toLowerCase())).toList();
     final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
+    Widget card(Map<String,dynamic> b)=>_BirdCard(bird:b,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture);
     return Column(children:[const TopHeader(title:'Mis palomas',subtitle:'Machos, hembras y pichones en fichas individuales'),
       Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,24),children:[
         TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Buscar por nombre o anillo')),
         const SizedBox(height:20),_Label('HEMBRAS',females.length,red),
-        if(females.isEmpty)const _Empty('No hay hembras registradas.'),
-        ...females.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
+        if(females.isEmpty)const _Empty('No hay hembras registradas.'),...females.map(card),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
-        if(males.isEmpty)const _Empty('No hay machos registrados.'),
-        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
+        if(males.isEmpty)const _Empty('No hay machos registrados.'),...males.map(card),
         const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
-        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),
-        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
+        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),...chicks.map(card),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]))]);
   }
 }
 class _BirdCard extends StatelessWidget {
-  final Map<String,dynamic> bird;final List<Map<String,dynamic>> birds,captures;final VoidCallback onSave;final ValueChanged<String> onAddCapture;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const _BirdCard({required this.bird,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture});
+  final Map<String,dynamic> bird;
+  final List<Map<String,dynamic>> birds,captures;
+  final VoidCallback onSave;
+  final ValueChanged<String> onAddCapture;
+  final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  const _BirdCard({required this.bird,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(top:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),
-    child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdDetail(bird:bird,birds:widget.birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:widget.onAddCapture))),leading:Photo(path:bird['photo'],size:58),title:Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text('Anillo: ${bird['ring']}  •  ${bird['sex']}',style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:blue)));
+    child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdDetail(bird:bird,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))),leading:Photo(path:bird['photo'],size:58),title:Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text('Anillo: ${bird['ring']}  •  ${bird['sex']}',style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:blue)));
 }
 class BirdDetail extends StatelessWidget {
-  final Map<String,dynamic> bird;final List<Map<String,dynamic>> captures;final VoidCallback onSave;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  final Map<String,dynamic> bird;
+  final List<Map<String,dynamic>> birds,captures;
+  final VoidCallback onSave;
+  final ValueChanged<String> onAddCapture;
+  final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
   const BirdDetail({super.key,required this.bird,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override Widget build(BuildContext context){
     final own=captures.where((c)=>c['birdId']==bird['id']).toList();
@@ -225,7 +234,7 @@ class BirdDetail extends StatelessWidget {
         _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
         const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
-        ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'],onEdit:(capture)async{final changed=await onEditCapture(capture);if(changed&&context.mounted)Navigator.pop(context);return changed;})),
+        ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'].toString(),onEdit:onEditCapture)),
         const SizedBox(height:12),FilledButton.icon(onPressed:()=>onAddCapture(bird['id'].toString()),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)),icon:const Icon(Icons.add_a_photo),label:const Text('AÑADIR CAPTURA DE ESTE EJEMPLAR'))
       ]))
     ]));
@@ -345,8 +354,8 @@ class _BirdFormState extends State<BirdForm>{
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Categoría'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra')),DropdownMenuItem(value:'Pichón',child:Text('Pichón'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
     const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza')),
     const SizedBox(height:12),const Align(alignment:Alignment.centerLeft,child:Text('PADRES · ÁRBOL GENEALÓGICO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))),
-    const SizedBox(height:8),DropdownButtonFormField<String?>(value:sireId,decoration:const InputDecoration(labelText:'Padre (macho)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Macho'&&x['id']!=widget.initialBird?['id']).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>sireId=v)),
-    const SizedBox(height:8),DropdownButtonFormField<String?>(value:damId,decoration:const InputDecoration(labelText:'Madre (hembra)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Hembra'&&x['id']!=widget.initialBird?['id']).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>damId=v))
+    const SizedBox(height:8),DropdownButtonFormField<String?>(value:sireId,decoration:const InputDecoration(labelText:'Padre (macho)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Macho'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>sireId=v)),
+    const SizedBox(height:8),DropdownButtonFormField<String?>(value:damId,decoration:const InputDecoration(labelText:'Madre (hembra)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Hembra'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>damId=v))
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'sireId':sireId,'damId':damId});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
 }
 class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;final Map<String,dynamic>? initialCapture;final String? initialBirdId;const CaptureForm({super.key,required this.birds,this.initialCapture,this.initialBirdId});@override State<CaptureForm> createState()=>_CaptureFormState();}
