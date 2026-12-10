@@ -50,14 +50,14 @@ class AppShell extends StatefulWidget {
 }
 class _AppShellState extends State<AppShell> {
   int tab = 0;
-  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'loft': 'Mi palomar', 'logo': null, 'configured': false};
+  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'reminders': [], 'loft': 'Mi palomar', 'logo': null, 'configured': false};
   bool ready = false;
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     final raw = p.getString('palomero_qbano_data_v2');
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
-    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
+    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('reminders', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
     _promoteChicks();
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
   }
@@ -76,14 +76,15 @@ class _AppShellState extends State<AppShell> {
   List<Map<String,dynamic>> get pairs => (data['pairs'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get captures => (data['captures'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   Future<void> save() async { final p=await SharedPreferences.getInstance(); await p.setString('palomero_qbano_data_v2',jsonEncode(data)); if(mounted)setState((){}); }
-  Future<void> addBird() async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const BirdForm()); if(v!=null){data['birds']=[...birds,v];await save();} }
-  Future<bool> editBird(Map<String,dynamic> bird) async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(initialBird:bird)); if(v==null)return false; data['birds']=birds.map((b)=>b['id']==bird['id']?v:b).toList(); await save(); return true; }
+  Future<void> addBird() async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(birds:birds)); if(v!=null){data['birds']=[...birds,v];await save();} }
+  Future<bool> editBird(Map<String,dynamic> bird) async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(initialBird:bird,birds:birds)); if(v==null)return false; data['birds']=birds.map((b)=>b['id']==bird['id']?v:b).toList(); await save(); return true; }
   Future<bool> editCapture(Map<String,dynamic> capture) async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>CaptureForm(birds:birds,initialCapture:capture)); if(v==null)return false; data['captures']=captures.map((c)=>c['id']==capture['id']?v:c).toList(); await save(); return true; }
-  Future<void> addCapture() async {
+  Future<void> addCapture({String? forBirdId}) async {
     if(birds.isEmpty){setState(()=>tab=1); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Primero registra una paloma.')));return;}
-    final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>CaptureForm(birds:birds));
+    final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>CaptureForm(birds:birds,initialBirdId:forBirdId));
     if(v!=null){data['captures']=[...captures,v];await save();}
   }
+  Future<void> addReminder() async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const ReminderForm()); if(v!=null){data['reminders']=[...(data['reminders'] as List),v];await save();} }
   Future<void> addPair() async {
     final m=birds.where((b)=>b['sex']=='Macho').toList(), f=birds.where((b)=>b['sex']=='Hembra').toList();
     if(m.isEmpty||f.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Registra al menos un macho y una hembra.')));setState(()=>tab=1);return;}
@@ -93,16 +94,17 @@ class _AppShellState extends State<AppShell> {
   @override Widget build(BuildContext context) {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     final pages=[
-      HomePage(loftName:data['loft']??'Mi palomar',logoPath:data['logo']),
-      BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture),
+      HomePage(loftName:data['loft']??'Mi palomar',logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
+      BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id)),
       PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(birds:birds,captures:captures),
       MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
+      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
         destinations:const[
+          NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Inicio'),
           NavigationDestination(icon:Icon(Icons.flutter_dash_outlined),selectedIcon:Icon(Icons.flutter_dash),label:'Palomas'),
           NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
           NavigationDestination(icon:Icon(Icons.camera_alt_outlined),selectedIcon:Icon(Icons.camera_alt),label:'Capturas'),
@@ -124,29 +126,53 @@ class TopHeader extends StatelessWidget {
 class HomePage extends StatelessWidget {
   final String loftName;
   final String? logoPath;
-  const HomePage({super.key,required this.loftName,this.logoPath});
+  final List<Map<String,dynamic>> captures,reminders;
+  final VoidCallback onAddReminder;
+  const HomePage({super.key,required this.loftName,this.logoPath,required this.captures,required this.reminders,required this.onAddReminder});
   @override Widget build(BuildContext context) {
-    final screen=MediaQuery.sizeOf(context);
-    final logoSize=(screen.width-36).clamp(220.0,420.0).toDouble();
     final hasLogo=logoPath!=null&&File(logoPath!).existsSync();
+    final year=DateTime.now().year.toString();
+    final annual=captures.where((c)=>(c['date']??'').toString().startsWith(year)).length;
+    final upcoming=reminders.where((r){final d=DateTime.tryParse((r['date']??'').toString());return d!=null&&!d.isBefore(DateTime(DateTime.now().year,DateTime.now().month,DateTime.now().day));}).toList()
+      ..sort((a,b)=>(a['date']??'').toString().compareTo((b['date']??'').toString()));
     return Container(
       width:double.infinity,height:double.infinity,color:bg,
-      alignment:Alignment.center,
-      child:Padding(padding:const EdgeInsets.all(18),child:Container(
-        width:logoSize,height:logoSize,
-        decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(30),
-          border:Border.all(color:blue,width:2),
-          boxShadow:[BoxShadow(color:navy.withOpacity(.10),blurRadius:22,offset:const Offset(0,8))]),
-        clipBehavior:Clip.antiAlias,
-        child:hasLogo?Image.file(File(logoPath!),fit:BoxFit.contain):Icon(Icons.flutter_dash,color:blue,size:logoSize*.55),
-      )),
+      child:ListView(padding:const EdgeInsets.fromLTRB(18,20,18,24),children:[
+        Center(child:Container(
+          width:240,height:240,
+          decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(28),
+            border:Border.all(color:blue,width:2),
+            boxShadow:[BoxShadow(color:navy.withOpacity(.10),blurRadius:22,offset:const Offset(0,8))]),
+          clipBehavior:Clip.antiAlias,
+          child:hasLogo?Image.file(File(logoPath!),fit:BoxFit.contain):const Icon(Icons.flutter_dash,color:blue,size:132),
+        )),
+        const SizedBox(height:22),
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
+          const Icon(Icons.camera_alt,color:blue,size:30),const SizedBox(width:14),
+          const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('CAPTURAS DEL AÑO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:12)),
+            SizedBox(height:4),Text('Capturas registradas en tu palomar',style:TextStyle(color:muted,fontSize:11))
+          ])),
+          Text('$annual',style:const TextStyle(color:blue,fontSize:30,fontWeight:FontWeight.w900))
+        ])),
+        const SizedBox(height:16),
+        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            const Icon(Icons.event_note,color:red,size:25),const SizedBox(width:10),
+            const Expanded(child:Text('RECORDATORIOS · PRÓXIMOS EVENTOS',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:12))),
+            IconButton(onPressed:onAddReminder,icon:const Icon(Icons.add_circle,color:blue),tooltip:'Añadir recordatorio')
+          ]),
+          if(upcoming.isEmpty) const Padding(padding:EdgeInsets.only(top:8),child:Text('No tienes eventos próximos. Añade un recordatorio.',style:TextStyle(color:muted,fontSize:12))),
+          ...upcoming.take(4).map((r)=>ListTile(contentPadding:EdgeInsets.zero,dense:true,leading:const Icon(Icons.notifications_active_outlined,color:blue),title:Text('${r['title']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:13)),subtitle:Text('${r['date']} · ${r['note']??''}',style:const TextStyle(color:muted,fontSize:11))))
+        ]))
+      ]),
     );
   }
 }
 
 class BirdsPage extends StatefulWidget {
-  final List<Map<String,dynamic>> birds,captures;final VoidCallback onAdd,onSave;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdsPage({super.key,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture});
+  final List<Map<String,dynamic>> birds,captures;final VoidCallback onAdd,onSave;final ValueChanged<String> onAddCapture;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  const BirdsPage({super.key,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override State<BirdsPage> createState()=>_BirdsPageState();
 }
 class _BirdsPageState extends State<BirdsPage>{
@@ -171,16 +197,19 @@ class _BirdsPageState extends State<BirdsPage>{
   }
 }
 class _BirdCard extends StatelessWidget {
-  final Map<String,dynamic> bird;final List<Map<String,dynamic>> captures;final VoidCallback onSave;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  final Map<String,dynamic> bird;final List<Map<String,dynamic>> birds,captures;final VoidCallback onSave;final ValueChanged<String> onAddCapture;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
   const _BirdCard({required this.bird,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture});
   @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(top:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),
-    child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdDetail(bird:bird,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture))),leading:Photo(path:bird['photo'],size:58),title:Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text('Anillo: ${bird['ring']}  •  ${bird['sex']}',style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:blue)));
+    child:ListTile(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdDetail(bird:bird,birds:widget.birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:widget.onAddCapture))),leading:Photo(path:bird['photo'],size:58),title:Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text('Anillo: ${bird['ring']}  •  ${bird['sex']}',style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:blue)));
 }
 class BirdDetail extends StatelessWidget {
   final Map<String,dynamic> bird;final List<Map<String,dynamic>> captures;final VoidCallback onSave;final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdDetail({super.key,required this.bird,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture});
+  const BirdDetail({super.key,required this.bird,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override Widget build(BuildContext context){
     final own=captures.where((c)=>c['birdId']==bird['id']).toList();
+    Map<String,dynamic>? byId(dynamic id){for(final b in birds){if(b['id']==id)return b;}return null;}
+    final father=byId(bird['sireId']),mother=byId(bird['damId']);
+    final children=birds.where((b)=>b['sireId']==bird['id']||b['damId']==bird['id']).toList();
     return Scaffold(backgroundColor:bg,body:Column(children:[
       const TopHeader(title:'Ficha del ejemplar',subtitle:'Información individual y actividad'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
@@ -190,12 +219,14 @@ class BirdDetail extends StatelessWidget {
             const SizedBox(height:12),FilledButton(onPressed:()async{final changed=await onEdit(bird);if(changed&&context.mounted)Navigator.pop(context);},style:FilledButton.styleFrom(backgroundColor:blue),child:const Text('EDITAR FICHA',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold)))
           ]))
         ])),
+        const SizedBox(height:22),const _Label('ÁRBOL GENEALÓGICO',null,navy),
+        _GenealogyTree(father:father,mother:mother,children:children),
         const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,navy),
         _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
         const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
         ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'],onEdit:(capture)async{final changed=await onEditCapture(capture);if(changed&&context.mounted)Navigator.pop(context);return changed;})),
-        const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Añade las capturas desde la sección Capturas.'))),icon:const Icon(Icons.add),label:const Text('AÑADIR CAPTURA'))
+        const SizedBox(height:12),FilledButton.icon(onPressed:()=>onAddCapture(bird['id'].toString()),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)),icon:const Icon(Icons.add_a_photo),label:const Text('AÑADIR CAPTURA DE ESTE EJEMPLAR'))
       ]))
     ]));
   }
@@ -301,24 +332,27 @@ class _SettingTile extends StatelessWidget {
   @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(bottom:17),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17),side:const BorderSide(color:Color(0xFFDCE4EB))),child:ListTile(onTap:onTap,contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:12),leading:Icon(icon,color:blue),title:Text(title,style:const TextStyle(color:navy,fontWeight:FontWeight.w800,fontSize:13)),trailing:const Icon(Icons.chevron_right,color:muted)));
 }
 
-class BirdForm extends StatefulWidget { final Map<String,dynamic>? initialBird; const BirdForm({super.key,this.initialBird}); @override State<BirdForm> createState()=>_BirdFormState(); }
+class BirdForm extends StatefulWidget { final Map<String,dynamic>? initialBird; final List<Map<String,dynamic>> birds; const BirdForm({super.key,this.initialBird,this.birds=const []}); @override State<BirdForm> createState()=>_BirdFormState(); }
 class _BirdFormState extends State<BirdForm>{
-  late final TextEditingController name,ring,birth,color;late String sex;String? photo;
+  late final TextEditingController name,ring,birth,color;late String sex;String? photo,sireId,damId;
   @override void dispose(){name.dispose();ring.dispose();birth.dispose();color.dispose();super.dispose();}
-  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? 'Macho' : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();}
+  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? 'Macho' : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();sireId=b == null ? null : b['sireId']?.toString();damId=b == null ? null : b['damId']?.toString();}
   Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null){final saved=await _persistMedia(x,'bird_photos');if(saved!=null)setState(()=>photo=saved);}}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.initialBird==null?'Agregar paloma':'Editar ficha de paloma'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
     TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del ejemplar')),const SizedBox(height:8),
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo')),const SizedBox(height:8),
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Categoría'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra')),DropdownMenuItem(value:'Pichón',child:Text('Pichón'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
-    const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza'))
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
+    const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza')),
+    const SizedBox(height:12),const Align(alignment:Alignment.centerLeft,child:Text('PADRES · ÁRBOL GENEALÓGICO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))),
+    const SizedBox(height:8),DropdownButtonFormField<String?>(value:sireId,decoration:const InputDecoration(labelText:'Padre (macho)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Macho'&&x['id']!=widget.initialBird?['id']).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>sireId=v)),
+    const SizedBox(height:8),DropdownButtonFormField<String?>(value:damId,decoration:const InputDecoration(labelText:'Madre (hembra)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Hembra'&&x['id']!=widget.initialBird?['id']).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>damId=v))
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'sireId':sireId,'damId':damId});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
 }
-class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;final Map<String,dynamic>? initialCapture;const CaptureForm({super.key,required this.birds,this.initialCapture});@override State<CaptureForm> createState()=>_CaptureFormState();}
+class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;final Map<String,dynamic>? initialCapture;final String? initialBirdId;const CaptureForm({super.key,required this.birds,this.initialCapture,this.initialBirdId});@override State<CaptureForm> createState()=>_CaptureFormState();}
 class _CaptureFormState extends State<CaptureForm>{
   late final TextEditingController ring,date;String? birdId,photo,video;
-  @override void initState(){super.initState();final c=widget.initialCapture;ring=TextEditingController(text:c == null ? '' : c['ring']?.toString() ?? '');date=TextEditingController(text:c == null ? DateTime.now().toIso8601String().substring(0,10) : c['date']?.toString() ?? DateTime.now().toIso8601String().substring(0,10));birdId=c == null ? widget.birds.first['id'] : c['birdId']?.toString() ?? widget.birds.first['id'];photo=c == null ? null : c['photo']?.toString();video=c == null ? null : c['video']?.toString();}
+  @override void initState(){super.initState();final c=widget.initialCapture;ring=TextEditingController(text:c == null ? '' : c['ring']?.toString() ?? '');date=TextEditingController(text:c == null ? DateTime.now().toIso8601String().substring(0,10) : c['date']?.toString() ?? DateTime.now().toIso8601String().substring(0,10));birdId=c == null ? (widget.initialBirdId ?? widget.birds.first['id']) : c['birdId']?.toString() ?? widget.birds.first['id'];photo=c == null ? null : c['photo']?.toString();video=c == null ? null : c['video']?.toString();}
   @override void dispose(){ring.dispose();date.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.initialCapture==null?'Añadir captura':'Editar captura'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     GestureDetector(onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null){final saved=await _persistMedia(x,'capture_photos');if(saved!=null)setState(()=>photo=saved);}},child:Container(height:140,width:double.infinity,decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(14)),child:photo==null?const Icon(Icons.add_a_photo,color:blue,size:35):ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(photo!),fit:BoxFit.cover)))),
@@ -327,6 +361,20 @@ class _CaptureFormState extends State<CaptureForm>{
     const SizedBox(height:8),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:30));if(x!=null){final saved=await _persistMedia(x,'capture_videos');if(saved!=null)setState(()=>video=saved);}},icon:const Icon(Icons.video_library),label:Text(video==null?'SELECCIONAR VÍDEO (MÁX. 30 S)':'VÍDEO SELECCIONADO')),if(video!=null)TextButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoScreen(path:video!))),icon:const Icon(Icons.play_circle_outline),label:const Text('REPRODUCIR VÍDEO')),const SizedBox(height:8),TextField(controller:date,decoration:const InputDecoration(labelText:'Fecha (AAAA-MM-DD)')),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(photo==null||ring.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialCapture,'id':(widget.initialCapture == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialCapture!['id']),'birdId':birdId,'ring':ring.text.trim(),'date':date.text.trim(),'photo':photo,'video':video});},child:Text(widget.initialCapture==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
 }
+class ReminderForm extends StatefulWidget { const ReminderForm({super.key}); @override State<ReminderForm> createState()=>_ReminderFormState(); }
+class _ReminderFormState extends State<ReminderForm>{
+  final title=TextEditingController(),date=TextEditingController(text:DateTime.now().toIso8601String().substring(0,10)),note=TextEditingController();
+  @override void dispose(){title.dispose();date.dispose();note.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Nuevo recordatorio'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:const InputDecoration(labelText:'Evento (ej. vacuna, limpieza, cría)')),const SizedBox(height:8),TextField(controller:date,decoration:const InputDecoration(labelText:'Fecha (AAAA-MM-DD)')),const SizedBox(height:8),TextField(controller:note,decoration:const InputDecoration(labelText:'Nota (opcional)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(title.text.trim().isEmpty||DateTime.tryParse(date.text.trim())==null)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'title':title.text.trim(),'date':date.text.trim(),'note':note.text.trim()});},child:const Text('GUARDAR'))]);
+}
+
+class _GenealogyTree extends StatelessWidget {
+  final Map<String,dynamic>? father,mother;final List<Map<String,dynamic>> children;
+  const _GenealogyTree({required this.father,required this.mother,required this.children});
+  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:[Row(children:[_parent('PADRE',father,blue),const SizedBox(width:10),_parent('MADRE',mother,red)]),const Padding(padding:EdgeInsets.symmetric(vertical:7),child:Icon(Icons.account_tree,color:muted)),const Text('DESCENDENCIA',style:TextStyle(color:navy,fontSize:10,fontWeight:FontWeight.w900)),if(children.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Sin descendencia registrada',style:TextStyle(color:muted,fontSize:11))),...children.map((b)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.flutter_dash,color:blue),title:Text('${b['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),subtitle:Text('Anillo: ${b['ring']} · ${b['sex']}',style:const TextStyle(color:muted,fontSize:10))))]));
+}
+
 class PairForm extends StatefulWidget {final List<Map<String,dynamic>> males,females;const PairForm({super.key,required this.males,required this.females});@override State<PairForm> createState()=>_PairFormState();}
 class _PairFormState extends State<PairForm>{
   String? male,female;@override void initState(){super.initState();male=widget.males.first['id'];female=widget.females.first['id'];}
