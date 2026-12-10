@@ -60,6 +60,9 @@ jobs:
       - name: Preparar dependencias
         run: flutter pub get
 
+      - name: Generar icono Android de PALOMERO QBANO
+        run: dart run flutter_launcher_icons
+
       - name: Compilar APK
         run: flutter build apk --debug
 
