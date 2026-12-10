@@ -36,16 +36,17 @@ class AppShell extends StatefulWidget {
 }
 class _AppShellState extends State<AppShell> {
   int tab = 0;
-  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'loft': 'Mi palomar'};
+  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'loft': 'Mi palomar', 'logo': null, 'configured': false};
   bool ready = false;
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     final raw = p.getString('palomero_qbano_data_v2');
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
-    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []);
+    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);\n    _promoteChicks();
     if (mounted) setState(() => ready = true);
   }
+  void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
   List<Map<String,dynamic>> get birds => (data['birds'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get pairs => (data['pairs'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get captures => (data['captures'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -65,20 +66,20 @@ class _AppShellState extends State<AppShell> {
   @override Widget build(BuildContext context) {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     final pages=[
-      HomePage(onOpen:(i)=>setState(()=>tab=i)),
+      HomePage(onOpen:(i)=>setState(()=>tab=i),loftName:data['loft']??'Mi palomar',logoPath:data['logo']),
       BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save),
       PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture),
-      MorePage(data:data,onStats:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StatsPage(birds:birds,captures:captures))),onName:(s)async{data['loft']=s;await save();}),
+      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
+      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
         destinations:const[
           NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Inicio'),
           NavigationDestination(icon:Icon(Icons.radio_button_unchecked),selectedIcon:Icon(Icons.circle),label:'Palomas'),
           NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
           NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'Capturas'),
-          NavigationDestination(icon:Icon(Icons.menu),selectedIcon:Icon(Icons.menu),label:'Más')]));
+          NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'Config.')]));
   }
 }
 
@@ -94,24 +95,23 @@ class TopHeader extends StatelessWidget {
 }
 class HomePage extends StatelessWidget {
   final ValueChanged<int> onOpen;
-  const HomePage({super.key,required this.onOpen});
-  @override Widget build(BuildContext context)=>Column(children:[
-    const TopHeader(title:'Centro de control',subtitle:'Tu palomar, organizado'),
-    Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFFD9E2EA))),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('Controla cada ejemplar desde un solo lugar',style:TextStyle(color:navy,fontSize:22,fontWeight:FontWeight.w800)),
-          const SizedBox(height:17),SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:blue,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),padding:const EdgeInsets.symmetric(vertical:14)),onPressed:()=>onOpen(1),child:const Text('ENTRAR AL PALOMAR',style:TextStyle(fontWeight:FontWeight.w800)))),
-        ])),
-      const SizedBox(height:24),const Text('SECCIONES PRINCIPALES',style:TextStyle(color:navy,fontSize:13,fontWeight:FontWeight.w900)),
-      const SizedBox(height:12),
-      _HomeCard(icon:Icons.pets,title:'PALOMAS',subtitle:'Todos tus ejemplares en fichas individuales',onTap:()=>onOpen(1)),
-      _HomeCard(icon:Icons.favorite,title:'PAREJAS',subtitle:'Organiza uniones y consulta genealogía',onTap:()=>onOpen(2)),
-      _HomeCard(icon:Icons.camera_alt,title:'CAPTURAS',subtitle:'Registro fotográfico vinculado al ejemplar',onTap:()=>onOpen(3)),
-      _HomeCard(icon:Icons.bar_chart,title:'ESTADÍSTICAS',subtitle:'Consulta la evolución de tu palomar',onTap:()=>onOpen(4)),
-      _HomeCard(icon:Icons.settings,title:'CONFIGURACIÓN',subtitle:'Personaliza la información de tu palomar',onTap:()=>onOpen(4)),
-    ]))
-  ]);
+  final String loftName;
+  final String? logoPath;
+  const HomePage({super.key,required this.onOpen,required this.loftName,this.logoPath});
+  @override Widget build(BuildContext context)=>Container(color:bg,child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+    Container(width:190,height:190,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(30),border:Border.all(color:blue,width:2)),child:logoPath!=null&&File(logoPath!).existsSync()?ClipRRect(borderRadius:BorderRadius.circular(28),child:Image.file(File(logoPath!),fit:BoxFit.contain)):const Icon(Icons.flutter_dash,color:blue,size:105)),
+    const SizedBox(height:22),Text(loftName,style:const TextStyle(color:navy,fontSize:27,fontWeight:FontWeight.w900),textAlign:TextAlign.center),
+    const SizedBox(height:8),const Text('PALOMERO QBANO',style:TextStyle(color:red,fontSize:13,fontWeight:FontWeight.w900,letterSpacing:2)),
+    const SizedBox(height:34),const Text('Selecciona una sección para comenzar',style:TextStyle(color:muted,fontSize:13)),
+    const SizedBox(height:18),Wrap(spacing:10,runSpacing:10,alignment:WrapAlignment.center,children:[
+      _LandingButton('PALOMAS',Icons.flutter_dash,()=>onOpen(1)),_LandingButton('PAREJAS',Icons.favorite,()=>onOpen(2)),_LandingButton('CAPTURAS',Icons.camera_alt,()=>onOpen(3)),_LandingButton('ESTADÍSTICAS',Icons.bar_chart,()=>onOpen(4)),_LandingButton('CONFIGURACIÓN',Icons.settings,()=>onOpen(5))
+    ])
+  ]))));
+}
+class _LandingButton extends StatelessWidget {
+ final String label;final IconData icon;final VoidCallback onTap;
+ const _LandingButton(this.label,this.icon,this.onTap);
+ @override Widget build(BuildContext context)=>SizedBox(width:145,height:95,child:Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),child:InkWell(borderRadius:BorderRadius.circular(16),onTap:onTap,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:blue,size:28),const SizedBox(height:8),Text(label,style:const TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))]))));
 }
 class _HomeCard extends StatelessWidget {
   final IconData icon;final String title,subtitle;final VoidCallback onTap;
@@ -129,8 +129,8 @@ class _BirdsPageState extends State<BirdsPage>{
   String query='';
   @override Widget build(BuildContext context){
     final filtered=widget.birds.where((b)=>('${b['name']} ${b['ring']}').toLowerCase().contains(query.toLowerCase())).toList();
-    final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList();
-    return Column(children:[const TopHeader(title:'Mis palomas',subtitle:'Organiza tus ejemplares por categorías'),
+    final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
+    return Column(children:[const TopHeader(title:'Mis palomas',subtitle:'Machos, hembras y pichones en fichas individuales'),
       Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,24),children:[
         TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Buscar por nombre o anillo')),
         const SizedBox(height:20),_Label('HEMBRAS',females.length,red),
@@ -138,7 +138,7 @@ class _BirdsPageState extends State<BirdsPage>{
         ...females.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
         if(males.isEmpty)const _Empty('No hay machos registrados.'),
-        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),\n        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),\n        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),\n        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]))]);
   }
@@ -258,7 +258,7 @@ class MorePage extends StatelessWidget {
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      _SettingTile(icon:Icons.home_outlined,title:'Datos del palomar',onTap:()async{final c=TextEditingController(text:data['loft']??'Mi palomar');final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Datos del palomar'),content:TextField(controller:c,decoration:const InputDecoration(labelText:'Nombre del palomar')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR'))]));if(ok==true&&c.text.trim().isNotEmpty)onName(c.text.trim());}),
+      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),\n      _SettingTile(icon:Icons.home_outlined,title:'Nombre del palomar',onTap:()async{final c=TextEditingController(text:data['loft']??'Mi palomar');final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Datos del palomar'),content:TextField(controller:c,decoration:const InputDecoration(labelText:'Nombre del palomar')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR'))]));if(ok==true&&c.text.trim().isNotEmpty)onName(c.text.trim());}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
       _SettingTile(icon:Icons.upload_outlined,title:'Exportar registros',onTap:()=>_info(context,'La exportación de registros a archivo estará disponible en una próxima actualización.')),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
@@ -281,7 +281,7 @@ class _BirdFormState extends State<BirdForm>{
     GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
     TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del ejemplar')),const SizedBox(height:8),
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo')),const SizedBox(height:8),
-    DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Sexo'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
+    DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Categoría'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra')),DropdownMenuItem(value:'Pichón',child:Text('Pichón'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
     const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza'))
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo});},child:const Text('GUARDAR'))]);
 }
@@ -294,7 +294,7 @@ class _CaptureFormState extends State<CaptureForm>{
     const SizedBox(height:10),TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo de la paloma capturada')),const SizedBox(height:8),
     DropdownButtonFormField<String>(value:birdId,decoration:const InputDecoration(labelText:'Realizada por'),items:widget.birds.map((b)=>DropdownMenuItem(value:b['id'] as String,child:Text('${b['name']}'))).toList(),onChanged:(v)=>setState(()=>birdId=v)),
     const SizedBox(height:8),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:30));if(x!=null)setState(()=>video=x.path);},icon:const Icon(Icons.video_library),label:Text(video==null?'SELECCIONAR VÍDEO (MÁX. 30 S)':'VÍDEO SELECCIONADO')),const SizedBox(height:8),const Text('La fecha se guardará automáticamente.')
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(photo==null||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'birdId':birdId,'ring':ring.text.trim(),'date':DateTime.now().toIso8601String().substring(0,10),'photo':photo});},child:const Text('GUARDAR'))]);
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(photo==null||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'birdId':birdId,'ring':ring.text.trim(),'date':DateTime.now().toIso8601String().substring(0,10),'photo':photo,'video':video});},child:const Text('GUARDAR'))]);
 }
 class PairForm extends StatefulWidget {final List<Map<String,dynamic>> males,females;const PairForm({super.key,required this.males,required this.females});@override State<PairForm> createState()=>_PairFormState();}
 class _PairFormState extends State<PairForm>{
