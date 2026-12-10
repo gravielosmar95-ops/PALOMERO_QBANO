@@ -101,7 +101,7 @@ class _AppShellState extends State<AppShell> {
       MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
+      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?null:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
         destinations:const[
           NavigationDestination(icon:Icon(Icons.flutter_dash_outlined),selectedIcon:Icon(Icons.flutter_dash),label:'Palomas'),
           NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
@@ -127,7 +127,7 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key,required this.loftName,this.logoPath});
   @override Widget build(BuildContext context) {
     final screen=MediaQuery.sizeOf(context);
-    final logoSize=(screen.height*0.58).clamp(260.0,420.0).toDouble();
+    final logoSize=(screen.width-36).clamp(220.0,420.0).toDouble();
     final hasLogo=logoPath!=null&&File(logoPath!).existsSync();
     return Container(
       width:double.infinity,height:double.infinity,color:bg,
@@ -194,7 +194,7 @@ class BirdDetail extends StatelessWidget {
         _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
         const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
-        ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'],onEdit:onEditCapture)),
+        ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'],onEdit:(capture)async{final changed=await onEditCapture(capture);if(changed&&context.mounted)Navigator.pop(context);return changed;})),
         const SizedBox(height:12),OutlinedButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Añade las capturas desde la sección Capturas.'))),icon:const Icon(Icons.add),label:const Text('AÑADIR CAPTURA'))
       ]))
     ]));
