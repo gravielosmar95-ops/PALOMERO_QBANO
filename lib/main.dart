@@ -163,19 +163,17 @@ class _AppShellState extends State<AppShell> {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     final pages=[
       HomePage(loftName:data['loft']??'Mi palomar',logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
-      BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id)),
-      PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onAddChick:addChickFromPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
+      BirdsPage(birds:birds,captures:captures,pairs:pairs,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id),onAddPair:addPair,onAddChick:addChickFromPair,onDeletePair:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(birds:birds,captures:captures),
       HealthPage(reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
-      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
+      MorePage(data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:navy,indicatorColor:blue.withOpacity(.24),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
         destinations:const[
           NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Inicio'),
           NavigationDestination(icon:Icon(Icons.flutter_dash_outlined),selectedIcon:Icon(Icons.flutter_dash),label:'Palomas'),
-          NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
           NavigationDestination(icon:Icon(Icons.camera_alt_outlined),selectedIcon:Icon(Icons.camera_alt),label:'Capturas'),
           NavigationDestination(icon:Icon(Icons.bar_chart_outlined),selectedIcon:Icon(Icons.bar_chart),label:'Estadísticas'),
           NavigationDestination(icon:Icon(Icons.health_and_safety_outlined),selectedIcon:Icon(Icons.health_and_safety),label:'Salud'),
@@ -245,21 +243,36 @@ class HomePage extends StatelessWidget {
 }
 
 class BirdsPage extends StatefulWidget {
-  final List<Map<String,dynamic>> birds,captures;
-  final VoidCallback onAdd,onSave;
-  final ValueChanged<String> onAddCapture;
+  final List<Map<String,dynamic>> birds,captures,pairs;
+  final VoidCallback onAdd,onSave,onAddPair;
+  final ValueChanged<String> onAddCapture,onDeletePair;
+  final Future<void> Function(Map<String,dynamic>) onAddChick;
   final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdsPage({super.key,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
+  const BirdsPage({super.key,required this.birds,required this.captures,required this.pairs,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddPair,required this.onAddChick,required this.onDeletePair});
   @override State<BirdsPage> createState()=>_BirdsPageState();
 }
 class _BirdsPageState extends State<BirdsPage>{
   String query='';
+  int section=0;
+  Widget _sectionButton(String label,IconData icon,int index){
+    final selected=section==index;
+    return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:FilledButton.tonalIcon(
+      onPressed:()=>setState(()=>section=index),icon:Icon(icon,size:18),
+      label:Text(label,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),
+      style:FilledButton.styleFrom(backgroundColor:selected?blue.withOpacity(.25):panel,foregroundColor:selected?const Color(0xFF8FC3FF):const Color(0xFFD5E2F0),side:BorderSide(color:selected?blue:line),padding:const EdgeInsets.symmetric(vertical:13)),
+    )));
+  }
   @override Widget build(BuildContext context){
     final filtered=widget.birds.where((b)=>('${b['name']} ${b['ring']}').toLowerCase().contains(query.toLowerCase())).toList();
     final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
     Widget card(Map<String,dynamic> b)=>_BirdCard(bird:b,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture);
-    return Column(children:[const TopHeader(title:'Mis palomas',subtitle:'Machos, hembras y pichones en fichas individuales'),
-      Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,18,18,24),children:[
+    return Column(children:[
+      const TopHeader(title:'Palomas',subtitle:'Ejemplares, reproducción y genealogía'),
+      Padding(padding:const EdgeInsets.fromLTRB(14,12,14,8),child:Row(children:[
+        _sectionButton('EJEMPLARES',Icons.flutter_dash,0),
+        _sectionButton('PAREJAS',Icons.favorite,1),
+      ])),
+      Expanded(child:section==0?ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
         TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Buscar por nombre o anillo')),
         const SizedBox(height:20),_Label('HEMBRAS',females.length,red),
         if(females.isEmpty)const _Empty('No hay hembras registradas.'),...females.map(card),
@@ -268,7 +281,8 @@ class _BirdsPageState extends State<BirdsPage>{
         const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
         if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),...chicks.map(card),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
-      ]))]);
+      ]):PairsPage(pairs:widget.pairs,birds:widget.birds,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
+    ]);
   }
 }
 class _BirdCard extends StatelessWidget {
@@ -320,9 +334,7 @@ class PairsPage extends StatelessWidget {
   final Future<void> Function(Map<String,dynamic>) onAddChick;
   const PairsPage({super.key,required this.pairs,required this.birds,required this.onAdd,required this.onAddChick,required this.onDelete});
   Map<String,dynamic>? find(String? id){for(final b in birds){if(b['id']==id)return b;}return null;}
-  @override Widget build(BuildContext context)=>Column(children:[
-    const TopHeader(title:'Parejas',subtitle:'Organiza uniones y consulta genealogía'),
-    Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('CREAR NUEVA PAREJA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
       const SizedBox(height:24),const _Label('PAREJAS REGISTRADAS',null,Colors.white),
       if(pairs.isEmpty)const _Empty('Todavía no hay parejas registradas.'),
@@ -353,7 +365,6 @@ class PairsPage extends StatelessWidget {
         )),
         Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>onDelete(p['id']),child:const Text('ELIMINAR',style:TextStyle(color:red))))
       ])));})
-    ]))
   ]);
 }
 
