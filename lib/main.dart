@@ -9,11 +9,13 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-const navy = Color(0xFF102D53);
-const blue = Color(0xFF2165A8);
-const red = Color(0xFFC92136);
-const bg = Color(0xFFF0F6FC);
-const muted = Color(0xFF78838F);
+const navy = Color(0xFF08172B);
+const blue = Color(0xFF2585F5);
+const red = Color(0xFFE33449);
+const bg = Color(0xFF071426);
+const muted = Color(0xFF71839B);
+const panel = Color(0xFF122640);
+const line = Color(0xFF24466B);
 final alarmPlugin = FlutterLocalNotificationsPlugin();
 Future<void> _initAlarms() async {
   tzdata.initializeTimeZones();
@@ -26,7 +28,8 @@ Future<bool> _requestAlarmPermissions(BuildContext context) async {
   final android=alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   if(android==null)return false;
   final notifications=await android.requestNotificationsPermission();
-  if(notifications!=true){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Debes permitir las notificaciones para activar las alarmas.')));return false;}
+  final enabled=notifications??await android.areNotificationsEnabled()??true;
+  if(!enabled){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Debes permitir las notificaciones para activar las alarmas.')));return false;}
   var exact=await android.canScheduleExactNotifications()??false;
   if(!exact){await android.requestExactAlarmsPermission();exact=await android.canScheduleExactNotifications()??false;}
   if(!exact&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No se autorizó la alarma exacta. El evento se guardará sin alarma.')));
@@ -69,7 +72,9 @@ class PalomeroApp extends StatelessWidget {
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: blue),
       appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0),
-      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: bg,
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.22), elevation: 10),
+      cardTheme: CardThemeData(color: panel, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: line))),
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
     home: const AppShell(),
   );
@@ -118,13 +123,13 @@ class _AppShellState extends State<AppShell> {
   Future<void> addReminder() async {
     final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const ReminderForm());
     if(v==null)return;
-    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=DateTime.now().microsecondsSinceEpoch.remainder(2147483647);await _scheduleReminder(v);}}
+    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero no se pudo programar la alarma: $e')));}}}
     data['reminders']=[...(data['reminders'] as List),v];await save();
   }
   Future<void> editReminder(Map<String,dynamic> r) async {
     final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>ReminderForm(initialReminder:r));if(v==null)return;
     final old=(r['notificationId'] as num?)?.toInt();if(old!=null)await alarmPlugin.cancel(old);
-    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=old??DateTime.now().microsecondsSinceEpoch.remainder(2147483647);await _scheduleReminder(v);}}
+    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=old??DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero no se pudo actualizar la alarma: $e')));}}}
     data['reminders']=(data['reminders'] as List).map((x)=>x['id']==r['id']?v:x).toList();await save();
   }
   Future<void> deleteReminder(Map<String,dynamic> r) async {
@@ -149,7 +154,7 @@ class _AppShellState extends State<AppShell> {
       MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
+      bottomNavigationBar:NavigationBar(backgroundColor:navy,indicatorColor:blue.withOpacity(.24),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
         destinations:const[
           NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Inicio'),
           NavigationDestination(icon:Icon(Icons.flutter_dash_outlined),selectedIcon:Icon(Icons.flutter_dash),label:'Palomas'),
@@ -164,7 +169,7 @@ class _AppShellState extends State<AppShell> {
 class TopHeader extends StatelessWidget {
   final String title, subtitle;
   const TopHeader({super.key,required this.title,required this.subtitle});
-  @override Widget build(BuildContext context)=>Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(22,18,22,19),color:navy,
+  @override Widget build(BuildContext context)=>Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(22,18,22,19),decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF08172B),Color(0xFF12365C)]),border:Border(bottom:BorderSide(color:blue,width:1.2)),boxShadow:[BoxShadow(color:Color(0x332585F5),blurRadius:16,offset:Offset(0,5))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13,letterSpacing:.4)),
       const SizedBox(height:9),Text(title,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w800)),
@@ -187,13 +192,17 @@ class HomePage extends StatelessWidget {
       width:double.infinity,height:double.infinity,color:bg,
       child:ListView(padding:const EdgeInsets.fromLTRB(18,20,18,24),children:[
         Center(child:Container(
-          width:240,height:240,
-          decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(28),
-            border:Border.all(color:blue,width:2),
-            boxShadow:[BoxShadow(color:navy.withOpacity(.10),blurRadius:22,offset:const Offset(0,8))]),
-          clipBehavior:Clip.antiAlias,
-          child:hasLogo?Image.file(File(logoPath!),fit:BoxFit.contain):const Icon(Icons.flutter_dash,color:blue,size:132),
+          width:270,height:270,padding:const EdgeInsets.all(12),
+          decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF16395F),Color(0xFF08172B)]),borderRadius:BorderRadius.circular(32),
+            border:Border.all(color:blue,width:1.8),
+            boxShadow:[BoxShadow(color:blue.withOpacity(.20),blurRadius:28,spreadRadius:1),BoxShadow(color:red.withOpacity(.10),blurRadius:18,offset:const Offset(0,8))]),
+          child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23),border:Border.all(color:Colors.white24)),clipBehavior:Clip.antiAlias,
+            child:hasLogo?Image.file(File(logoPath!),fit:BoxFit.contain):const Icon(Icons.flutter_dash,color:blue,size:132)),
         )),
+        const SizedBox(height:10),
+        const Center(child:Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:18,letterSpacing:2.2))),
+        const SizedBox(height:4),
+        const Center(child:Text('CENTRO DE CONTROL DEL PALOMAR',style:TextStyle(color:Color(0xFF8FB9E8),fontSize:9,fontWeight:FontWeight.w700,letterSpacing:1.5))),
         const SizedBox(height:22),
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
           const Icon(Icons.camera_alt,color:blue,size:30),const SizedBox(width:14),
