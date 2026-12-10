@@ -57,6 +57,45 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Crear sonido de despertador para Android
+        run: |
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+          from pathlib import Path
+
+          output = Path('android/app/src/main/res/raw/palomero_alarm.wav')
+          output.parent.mkdir(parents=True, exist_ok=True)
+          sample_rate = 22050
+          duration = 15.0
+          samples = []
+          for index in range(int(sample_rate * duration)):
+              t = index / sample_rate
+              phase = t % 1.2
+              if phase < 0.5:
+                  frequency = 880.0
+                  local = phase
+              elif phase < 1.0:
+                  frequency = 660.0
+                  local = phase - 0.5
+              else:
+                  frequency = 0.0
+                  local = 0.0
+              if frequency == 0.0:
+                  value = 0.0
+              else:
+                  envelope = min(1.0, local / 0.012, (0.5 - local) / 0.025)
+                  value = 0.48 * max(0.0, envelope) * math.sin(2.0 * math.pi * frequency * t)
+              samples.append(struct.pack('<h', int(max(-1.0, min(1.0, value)) * 32767)))
+          with wave.open(str(output), 'wb') as audio:
+              audio.setnchannels(1)
+              audio.setsampwidth(2)
+              audio.setframerate(sample_rate)
+              audio.writeframes(b''.join(samples))
+          print(f'Sonido de alarma creado: {output} ({output.stat().st_size} bytes)')
+          PY
+
       - name: Preparar dependencias
         run: flutter pub get
 
