@@ -68,7 +68,7 @@ class _AppShellState extends State<AppShell> {
     final ok=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Configura tu palomar'),content:Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('Escribe el nombre y selecciona el logo que aparecerán en la portada.'),
       const SizedBox(height:12),TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del palomar')),
-      const SizedBox(height:12),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null)setDialog(()=>logo=x.path);},icon:const Icon(Icons.image),label:Text(logo==null?'SUBIR LOGO':'LOGO SELECCIONADO'))
+      const SizedBox(height:12),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null)setDialog(()=>logo=saved);}},icon:const Icon(Icons.image),label:Text(logo==null?'SUBIR LOGO':'LOGO SELECCIONADO'))
     ]),actions:[FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR Y CONTINUAR'))])));
     if(ok==true){data['loft']=name.text.trim().isEmpty?'Mi palomar':name.text.trim();data['logo']=logo;data['configured']=true;await save();}
   }
@@ -122,30 +122,26 @@ class TopHeader extends StatelessWidget {
     ]));
 }
 class HomePage extends StatelessWidget {
-  final ValueChanged<int> onOpen;
   final String loftName;
   final String? logoPath;
-  const HomePage({super.key,required this.onOpen,required this.loftName,this.logoPath});
-  @override Widget build(BuildContext context)=>Container(color:bg,child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-    Container(width:190,height:190,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(30),border:Border.all(color:blue,width:2)),child:logoPath!=null&&File(logoPath!).existsSync()?ClipRRect(borderRadius:BorderRadius.circular(28),child:Image.file(File(logoPath!),fit:BoxFit.contain)):const Icon(Icons.flutter_dash,color:blue,size:105)),
-    const SizedBox(height:22),Text(loftName,style:const TextStyle(color:navy,fontSize:27,fontWeight:FontWeight.w900),textAlign:TextAlign.center),
-    const SizedBox(height:8),const Text('PALOMERO QBANO',style:TextStyle(color:red,fontSize:13,fontWeight:FontWeight.w900,letterSpacing:2)),
-    const SizedBox(height:34),const Text('Selecciona una sección para comenzar',style:TextStyle(color:muted,fontSize:13)),
-    const SizedBox(height:18),Wrap(spacing:10,runSpacing:10,alignment:WrapAlignment.center,children:[
-      _LandingButton('PALOMAS',Icons.flutter_dash,()=>onOpen(1)),_LandingButton('PAREJAS',Icons.favorite,()=>onOpen(2)),_LandingButton('CAPTURAS',Icons.camera_alt,()=>onOpen(3)),_LandingButton('ESTADÍSTICAS',Icons.bar_chart,()=>onOpen(4)),_LandingButton('CONFIGURACIÓN',Icons.settings,()=>onOpen(5))
-    ])
-  ]))));
-}
-class _LandingButton extends StatelessWidget {
- final String label;final IconData icon;final VoidCallback onTap;
- const _LandingButton(this.label,this.icon,this.onTap);
- @override Widget build(BuildContext context)=>SizedBox(width:145,height:95,child:Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),child:InkWell(borderRadius:BorderRadius.circular(16),onTap:onTap,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,color:blue,size:28),const SizedBox(height:8),Text(label,style:const TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))]))));
-}
-class _HomeCard extends StatelessWidget {
-  final IconData icon;final String title,subtitle;final VoidCallback onTap;
-  const _HomeCard({required this.icon,required this.title,required this.subtitle,required this.onTap});
-  @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(bottom:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),
-    child:ListTile(onTap:onTap,contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:7),leading:Icon(icon,color:blue,size:25),title:Text(title,style:const TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:13)),subtitle:Text(subtitle,style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_right,color:muted)));
+  const HomePage({super.key,required this.loftName,this.logoPath});
+  @override Widget build(BuildContext context) {
+    final screen=MediaQuery.sizeOf(context);
+    final logoSize=(screen.height*0.58).clamp(260.0,420.0).toDouble();
+    final hasLogo=logoPath!=null&&File(logoPath!).existsSync();
+    return Container(
+      width:double.infinity,height:double.infinity,color:bg,
+      alignment:Alignment.center,
+      child:Padding(padding:const EdgeInsets.all(18),child:Container(
+        width:logoSize,height:logoSize,
+        decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(30),
+          border:Border.all(color:blue,width:2),
+          boxShadow:[BoxShadow(color:navy.withOpacity(.10),blurRadius:22,offset:const Offset(0,8))]),
+        clipBehavior:Clip.antiAlias,
+        child:hasLogo?Image.file(File(logoPath!),fit:BoxFit.contain):Icon(Icons.flutter_dash,color:blue,size:logoSize*.55),
+      )),
+    );
+  }
 }
 
 class BirdsPage extends StatefulWidget {
@@ -166,10 +162,10 @@ class _BirdsPageState extends State<BirdsPage>{
         ...females.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
         if(males.isEmpty)const _Empty('No hay machos registrados.'),
-        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
         const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
         if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),
-        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture)),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]))]);
   }
@@ -290,7 +286,7 @@ class MorePage extends StatelessWidget {
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),
+      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null){data['logo']=saved;onName(data['loft']??'Mi palomar');}}}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
       _SettingTile(icon:Icons.upload_outlined,title:'Exportar registros',onTap:()=>_info(context,'La exportación de registros a archivo estará disponible en una próxima actualización.')),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
