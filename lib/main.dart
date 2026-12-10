@@ -257,7 +257,18 @@ class PairsPage extends StatelessWidget {
           const Icon(Icons.favorite,color:blue,size:27),
           Expanded(child:Row(children:[const SizedBox(width:8),Photo(path:f == null ? null : f['photo'],size:54),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('HEMBRA',style:TextStyle(color:red,fontSize:10,fontWeight:FontWeight.w900)),Text((f == null ? '—' : f['name'] ?? '—').toString(),style:const TextStyle(color:navy,fontWeight:FontWeight.bold)),Text('Anillo: ${f == null ? '—' : f['ring'] ?? '—'}',style:const TextStyle(color:muted,fontSize:11))]))]))
         ]),
-        Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('La genealogía detallada estará disponible en la siguiente actualización.'))),child:const Text('VER GENEALOGÍA  ›'))),
+        if(m!=null) ExpansionTile(
+          tilePadding:EdgeInsets.zero,
+          leading:const Icon(Icons.account_tree,color:blue),
+          title:const Text('ÁRBOL GENEALÓGICO DEL MACHO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
+          children:[_GenealogyTree(father:find(m['sireId']),mother:find(m['damId']),children:birds.where((b)=>b['sireId']==m['id']||b['damId']==m['id']).toList())],
+        ),
+        if(f!=null) ExpansionTile(
+          tilePadding:EdgeInsets.zero,
+          leading:const Icon(Icons.account_tree,color:red),
+          title:const Text('ÁRBOL GENEALÓGICO DE LA HEMBRA',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
+          children:[_GenealogyTree(father:find(f['sireId']),mother:find(f['damId']),children:birds.where((b)=>b['sireId']==f['id']||b['damId']==f['id']).toList())],
+        ),
         Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>onDelete(p['id']),child:const Text('ELIMINAR',style:TextStyle(color:red))))
       ])));})
     ]))
