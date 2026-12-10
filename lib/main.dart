@@ -143,12 +143,24 @@ class _AppShellState extends State<AppShell> {
     final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>PairForm(males:m,females:f));
     if(v!=null){data['pairs']=[...pairs,v];await save();}
   }
+  Future<void> addChickFromPair(Map<String,dynamic> pair) async {
+    final fatherId=pair['maleId']?.toString(), motherId=pair['femaleId']?.toString();
+    final father=birds.where((b)=>b['id']==fatherId).firstOrNull;
+    final mother=birds.where((b)=>b['id']==motherId).firstOrNull;
+    if(father==null||mother==null){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No se encontraron los dos padres de esta pareja.')));
+      return;
+    }
+    final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(
+      birds:birds, initialSex:'Pichón', initialSireId:fatherId, initialDamId:motherId));
+    if(v!=null){data['birds']=[...birds,v];await save();}
+  }
   @override Widget build(BuildContext context) {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     final pages=[
       HomePage(loftName:data['loft']??'Mi palomar',logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
       BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id)),
-      PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
+      PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onAddChick:addChickFromPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(birds:birds,captures:captures),
       HealthPage(reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
@@ -301,7 +313,8 @@ class BirdDetail extends StatelessWidget {
 
 class PairsPage extends StatelessWidget {
   final List<Map<String,dynamic>> pairs,birds;final VoidCallback onAdd;final ValueChanged<String> onDelete;
-  const PairsPage({super.key,required this.pairs,required this.birds,required this.onAdd,required this.onDelete});
+  final Future<void> Function(Map<String,dynamic>) onAddChick;
+  const PairsPage({super.key,required this.pairs,required this.birds,required this.onAdd,required this.onAddChick,required this.onDelete});
   Map<String,dynamic>? find(String? id){for(final b in birds){if(b['id']==id)return b;}return null;}
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Parejas',subtitle:'Organiza uniones y consulta genealogía'),
@@ -327,6 +340,13 @@ class PairsPage extends StatelessWidget {
           title:const Text('ÁRBOL GENEALÓGICO DE LA HEMBRA',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
           children:[_GenealogyTree(father:find(f['sireId']),mother:find(f['damId']),children:birds.where((b)=>b['sireId']==f['id']||b['damId']==f['id']).toList())],
         ),
+        const SizedBox(height:8),
+        SizedBox(width:double.infinity,child:FilledButton.icon(
+          onPressed:m==null||f==null?null:()=>onAddChick(p),
+          icon:const Icon(Icons.child_care),
+          label:const Text('ASIGNAR PICHÓN DE ESTA PAREJA'),
+          style:FilledButton.styleFrom(backgroundColor:blue,padding:const EdgeInsets.all(13)),
+        )),
         Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>onDelete(p['id']),child:const Text('ELIMINAR',style:TextStyle(color:red))))
       ])));})
     ]))
@@ -410,11 +430,17 @@ class _SettingTile extends StatelessWidget {
   @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(bottom:17),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17),side:const BorderSide(color:Color(0xFFDCE4EB))),child:ListTile(onTap:onTap,contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:12),leading:Icon(icon,color:blue),title:Text(title,style:const TextStyle(color:navy,fontWeight:FontWeight.w800,fontSize:13)),trailing:const Icon(Icons.chevron_right,color:muted)));
 }
 
-class BirdForm extends StatefulWidget { final Map<String,dynamic>? initialBird; final List<Map<String,dynamic>> birds; const BirdForm({super.key,this.initialBird,this.birds=const []}); @override State<BirdForm> createState()=>_BirdFormState(); }
+class BirdForm extends StatefulWidget {
+  final Map<String,dynamic>? initialBird;
+  final List<Map<String,dynamic>> birds;
+  final String? initialSex,initialSireId,initialDamId;
+  const BirdForm({super.key,this.initialBird,this.birds=const [],this.initialSex,this.initialSireId,this.initialDamId});
+  @override State<BirdForm> createState()=>_BirdFormState();
+}
 class _BirdFormState extends State<BirdForm>{
   late final TextEditingController name,ring,birth,color;late String sex;String? photo,sireId,damId;
   @override void dispose(){name.dispose();ring.dispose();birth.dispose();color.dispose();super.dispose();}
-  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? 'Macho' : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();sireId=b == null ? null : b['sireId']?.toString();damId=b == null ? null : b['damId']?.toString();}
+  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? (widget.initialSex ?? 'Macho') : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();sireId=b == null ? widget.initialSireId : b['sireId']?.toString();damId=b == null ? widget.initialDamId : b['damId']?.toString();}
   Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null){final saved=await _persistMedia(x,'bird_photos');if(saved!=null)setState(()=>photo=saved);}}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.initialBird==null?'Agregar paloma':'Editar ficha de paloma'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
