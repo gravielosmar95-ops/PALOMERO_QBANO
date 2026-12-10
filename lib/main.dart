@@ -101,7 +101,7 @@ class _AppShellState extends State<AppShell> {
       MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?null:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
+      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
         destinations:const[
           NavigationDestination(icon:Icon(Icons.flutter_dash_outlined),selectedIcon:Icon(Icons.flutter_dash),label:'Palomas'),
           NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
