@@ -145,8 +145,12 @@ class _AppShellState extends State<AppShell> {
   }
   Future<void> addChickFromPair(Map<String,dynamic> pair) async {
     final fatherId=pair['maleId']?.toString(), motherId=pair['femaleId']?.toString();
-    final father=birds.where((b)=>b['id']==fatherId).firstOrNull;
-    final mother=birds.where((b)=>b['id']==motherId).firstOrNull;
+    Map<String,dynamic>? findBird(String? id){
+      for(final bird in birds){if(bird['id']==id)return bird;}
+      return null;
+    }
+    final father=findBird(fatherId);
+    final mother=findBird(motherId);
     if(father==null||mother==null){
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No se encontraron los dos padres de esta pareja.')));
       return;
