@@ -336,9 +336,199 @@ class _PairFormState extends State<PairForm>{
   ]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'maleId':male,'femaleId':female}),child:const Text('GUARDAR'))]);
 }
 
-class VideoScreen extends StatelessWidget { final String path; const VideoScreen({super.key,required this.path}); @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Vídeo de la captura')),backgroundColor:Colors.black,body:Center(child:VideoPreview(path:path))); }
-class VideoPreview extends StatefulWidget { final String path; const VideoPreview({super.key,required this.path}); @override State<VideoPreview> createState()=>_VideoPreviewState(); }
-class _VideoPreviewState extends State<VideoPreview>{ VideoPlayerController? c; String? error; @override void initState(){super.initState();_init();} Future<void> _init()async{try{final v=VideoPlayerController.file(File(widget.path));c=v;await v.initialize();if(mounted)setState((){});}catch(e){if(mounted)setState(()=>error='No se pudo abrir el vídeo: $e');}} @override void dispose(){c?.dispose();super.dispose();} @override Widget build(BuildContext context){final v=c;if(error!=null)return Padding(padding:const EdgeInsets.all(24),child:Text(error!,style:const TextStyle(color:Colors.white)));if(v==null||!v.value.isInitialized)return const CircularProgressIndicator(color:Colors.white);return Column(mainAxisSize:MainAxisSize.min,children:[AspectRatio(aspectRatio:v.value.aspectRatio,child:VideoPlayer(v)),VideoProgressIndicator(v,allowScrubbing:true,padding:const EdgeInsets.all(12),colors:const VideoProgressColors(playedColor:red,bufferedColor:Colors.white54,backgroundColor:Colors.white24)),IconButton(color:Colors.white,onPressed:()=>setState(()=>v.value.isPlaying?v.pause():v.play()),icon:Icon(v.value.isPlaying?Icons.pause_circle:Icons.play_circle,size:44))]);} }
+class VideoScreen extends StatelessWidget {
+  final String path;
+  const VideoScreen({super.key, required this.path});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Vídeo de la captura')),
+    backgroundColor: Colors.black,
+    body: Center(child: VideoPreview(path: path)),
+  );
+}
+
+class VideoPreview extends StatefulWidget {
+  final String path;
+  const VideoPreview({super.key, required this.path});
+  @override
+  State<VideoPreview> createState() => _VideoPreviewState();
+}
+
+class _VideoPreviewState extends State<VideoPreview> {
+  VideoPlayerController? _controller;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeVideo();
+  }
+
+  Future<void> _initializeVideo() async {
+    try {
+      final file = File(widget.path);
+      if (!await file.exists()) {
+        throw Exception('El archivo de vídeo no existe en el almacenamiento de la aplicación.');
+      }
+      if (await file.length() == 0) {
+        throw Exception('El archivo de vídeo está vacío.');
+      }
+
+      final controller = VideoPlayerController.file(
+        file,
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+      );
+      _controller = controller;
+      controller.addListener(_videoListener);
+
+      await controller.initialize();
+      await controller.setLooping(false);
+      if (!mounted) return;
+      setState(() => _loading = false);
+
+      // Al abrir el vídeo, comenzar la reproducción automáticamente.
+      await controller.play();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se pudo reproducir este vídeo. $e';
+      });
+    }
+  }
+
+  void _videoListener() {
+    final controller = _controller;
+    if (!mounted || controller == null) return;
+    if (controller.value.hasError) {
+      setState(() {
+        _loading = false;
+        _error = controller.value.errorDescription ?? 'Error del reproductor de vídeo.';
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      if (controller.value.isPlaying) {
+        await controller.pause();
+      } else {
+        if (controller.value.position >= controller.value.duration) {
+          await controller.seekTo(Duration.zero);
+        }
+        await controller.play();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'No se pudo continuar la reproducción. $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_videoListener);
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white, size: 42),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _error = null;
+                  _loading = true;
+                  _controller = null;
+                });
+                _initializeVideo();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('INTENTAR DE NUEVO'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_loading || controller == null || !controller.value.isInitialized) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: Colors.white),
+          SizedBox(height: 12),
+          Text('Cargando vídeo...', style: TextStyle(color: Colors.white)),
+        ],
+      );
+    }
+
+    final value = controller.value;
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AspectRatio(
+            aspectRatio: value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
+            child: VideoPlayer(controller),
+          ),
+          VideoProgressIndicator(
+            controller,
+            allowScrubbing: true,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            colors: const VideoProgressColors(
+              playedColor: red,
+              bufferedColor: Colors.white54,
+              backgroundColor: Colors.white24,
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                color: Colors.white,
+                iconSize: 42,
+                onPressed: () => controller.seekTo(Duration.zero),
+                icon: const Icon(Icons.replay),
+              ),
+              IconButton(
+                color: Colors.white,
+                iconSize: 58,
+                onPressed: _togglePlayback,
+                icon: Icon(value.isPlaying ? Icons.pause_circle : Icons.play_circle),
+              ),
+              IconButton(
+                color: Colors.white,
+                iconSize: 42,
+                onPressed: () => controller.seekTo(value.position + const Duration(seconds: 10)),
+                icon: const Icon(Icons.forward_10),
+              ),
+            ],
+          ),
+          Text(
+            '${value.position.inMinutes.toString().padLeft(2, '0')}:${(value.position.inSeconds % 60).toString().padLeft(2, '0')} / ${value.duration.inMinutes.toString().padLeft(2, '0')}:${(value.duration.inSeconds % 60).toString().padLeft(2, '0')}',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class Photo extends StatelessWidget {
   final String? path;final double size;const Photo({super.key,this.path,required this.size});
   @override Widget build(BuildContext context){final exists=path!=null&&path!.isNotEmpty&&File(path!).existsSync();return ClipRRect(borderRadius:BorderRadius.circular(14),child:Container(width:size,height:size,color:const Color(0xFFE5EFF9),child:exists?Image.file(File(path!),fit:BoxFit.cover):Icon(Icons.flutter_dash,color:blue,size:size*.48)));}
