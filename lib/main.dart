@@ -21,30 +21,91 @@ const line = Color(0xFF24466B);
 final alarmPlugin = FlutterLocalNotificationsPlugin();
 Future<void> _initAlarms() async {
   tzdata.initializeTimeZones();
-  await alarmPlugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),onDidReceiveNotificationResponse:(response) async { if(response.actionId=='STOP_ALARM'&&response.id!=null){await alarmPlugin.cancel(response.id!);} });
+  await alarmPlugin.initialize(
+    const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+    onDidReceiveNotificationResponse: (response) async {
+      if (response.actionId == 'STOP_ALARM' && response.id != null) {
+        await alarmPlugin.cancel(response.id!);
+      }
+    },
+  );
   await alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
-    const AndroidNotificationChannel('palomero_health_alarm_clock','Alarmas del palomar',description:'Alarmas del almanaque y cuidados del palomar',importance:Importance.max,sound:RawResourceAndroidNotificationSound('palomero_alarm'),audioAttributesUsage:AudioAttributesUsage.alarm));
+    const AndroidNotificationChannel(
+      'palomero_health_alarm_clock_v2',
+      'Alarmas del palomar',
+      description: 'Alarmas del almanaque y cuidados del palomar',
+      importance: Importance.max,
+      sound: RawResourceAndroidNotificationSound('palomero_alarm'),
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    ),
+  );
 }
 Future<bool> _requestAlarmPermissions(BuildContext context) async {
   if (!Platform.isAndroid) return true;
-  final android=alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-  if(android==null)return false;
-  final notifications=await android.requestNotificationsPermission();
-  final enabled=notifications ?? (await android.areNotificationsEnabled()) ?? true;
-  if(!enabled){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Debes permitir las notificaciones para activar las alarmas.')));return false;}
-  var exact=await android.canScheduleExactNotifications()??false;
-  if(!exact){await android.requestExactAlarmsPermission();exact=await android.canScheduleExactNotifications()??false;}
-  if(!exact&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No se autorizó la alarma exacta. El evento se guardará sin alarma.')));
+  final android = alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  if (android == null) return false;
+  final notifications = await android.requestNotificationsPermission();
+  final enabled = notifications ?? (await android.areNotificationsEnabled()) ?? true;
+  if (!enabled) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Debes permitir las notificaciones para activar las alarmas.')));
+    }
+    return false;
+  }
+  var exact = await android.canScheduleExactNotifications() ?? false;
+  if (!exact) {
+    await android.requestExactAlarmsPermission();
+    exact = await android.canScheduleExactNotifications() ?? false;
+  }
+  if (!exact && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se autorizó la alarma exacta. El evento se guardará sin alarma.')));
+  }
   return exact;
 }
-Future<void> _scheduleReminder(Map<String,dynamic> r) async {
-  final dt=DateTime.tryParse('${r['date']}T${r['time']??'09:00'}:00');
-  if(dt==null||!dt.isAfter(DateTime.now()))return;
-  final id=(r['notificationId'] as num?)?.toInt()??r['id'].toString().hashCode.abs();
-  await alarmPlugin.zonedSchedule(id,r['title']?.toString()??'PALOMERO QBANO',r['note']?.toString().isNotEmpty==true?r['note'].toString():'Tienes una actividad programada para tu palomar.',
-    tz.TZDateTime.from(dt.toUtc(),tz.UTC),
-    const NotificationDetails(android:AndroidNotificationDetails('palomero_health_alarm_clock','Alarmas del palomar',channelDescription:'Sonido de despertador para los cuidados del palomar',importance:Importance.max,priority:Priority.max,category:AndroidNotificationCategory.alarm,playSound:true,sound:RawResourceAndroidNotificationSound('palomero_alarm'),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:true,actions:<AndroidNotificationAction>[AndroidNotificationAction('STOP_ALARM','DETENER',showsUserInterface:false,cancelNotification:true)])),
-    androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,payload:r['id']?.toString());
+Future<void> _scheduleReminder(Map<String, dynamic> r) async {
+  final dateText = (r['date'] ?? '').toString().trim();
+  final timeText = (r['time'] ?? '09:00').toString().trim();
+  final dt = DateTime.tryParse('${dateText}T${timeText}:00');
+  if (dt == null) {
+    throw FormatException('La fecha o la hora no tienen un formato válido.');
+  }
+  if (!dt.isAfter(DateTime.now())) {
+    throw StateError('La fecha y la hora deben ser futuras.');
+  }
+  final rawId = r['notificationId'] as num?;
+  final id = rawId?.toInt() ?? r['id'].toString().hashCode.abs();
+  await alarmPlugin.zonedSchedule(
+    id,
+    r['title']?.toString() ?? 'PALOMERO QBANO',
+    r['note']?.toString().isNotEmpty == true
+        ? r['note'].toString()
+        : 'Tienes una actividad programada para tu palomar.',
+    tz.TZDateTime.from(dt.toUtc(), tz.UTC),
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'palomero_health_alarm_clock_v2',
+        'Alarmas del palomar',
+        channelDescription: 'Sonido de despertador para los cuidados del palomar',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.alarm,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('palomero_alarm'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        enableVibration: true,
+        actions: <AndroidNotificationAction>[
+          AndroidNotificationAction('STOP_ALARM', 'DETENER', showsUserInterface: false, cancelNotification: true),
+        ],
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+    uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+    payload: r['id']?.toString(),
+  );
+  final pending = await alarmPlugin.pendingNotificationRequests();
+  if (!pending.any((request) => request.id == id)) {
+    throw StateError('Android no confirmó que la alarma quedara programada.');
+  }
 }
 
 Future<String?> _persistMedia(XFile? file, String folder) async {
@@ -175,13 +236,24 @@ class _AppShellState extends State<AppShell> {
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
   }
   Future<void> _refreshReminderAlarms() async {
-    final reminders=(data['reminders'] as List).where((item)=>item is Map && item['alarm']==true);
-    for(final item in reminders){
-      final reminder=Map<String,dynamic>.from(item as Map);
-      final id=(reminder['notificationId'] as num?)?.toInt();
-      if(id!=null) await alarmPlugin.cancel(id);
-      try { await _scheduleReminder(reminder); } catch (_) { /* Se conserva el recordatorio aunque Android no permita reprogramarlo. */ }
+    final reminders = data['reminders'] as List;
+    var changed = false;
+    for (var i = 0; i < reminders.length; i++) {
+      final item = reminders[i];
+      if (item is! Map || item['alarm'] != true) continue;
+      final reminder = Map<String, dynamic>.from(item);
+      final id = (reminder['notificationId'] as num?)?.toInt();
+      if (id != null) await alarmPlugin.cancel(id);
+      try {
+        await _scheduleReminder(reminder);
+      } catch (_) {
+        reminder['alarm'] = false;
+        reminder.remove('notificationId');
+        reminders[i] = reminder;
+        changed = true;
+      }
     }
+    if (changed) await save();
   }
   void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
   Future<void> _firstSetup() async {
@@ -209,13 +281,13 @@ class _AppShellState extends State<AppShell> {
   Future<void> addReminder() async {
     final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>const ReminderForm());
     if(v==null)return;
-    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero no se pudo programar la alarma: $e')));}}}
+    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;v.remove('notificationId');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero la alarma NO quedó programada: $e')));}}}
     data['reminders']=[...(data['reminders'] as List),v];await save();
   }
   Future<void> editReminder(Map<String,dynamic> r) async {
     final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>ReminderForm(initialReminder:r));if(v==null)return;
     final old=(r['notificationId'] as num?)?.toInt();if(old!=null)await alarmPlugin.cancel(old);
-    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=old??DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero no se pudo actualizar la alarma: $e')));}}}
+    if(v['alarm']==true){final ok=await _requestAlarmPermissions(context);v['alarm']=ok;if(ok){v['notificationId']=old??DateTime.now().microsecondsSinceEpoch.remainder(2147483647);try{await _scheduleReminder(v);}catch(e){v['alarm']=false;v.remove('notificationId');if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('El evento se guardó, pero la alarma NO quedó programada: $e')));}}}
     data['reminders']=(data['reminders'] as List).map((x)=>x['id']==r['id']?v:x).toList();await save();
   }
   Future<void> deleteReminder(Map<String,dynamic> r) async {
