@@ -126,12 +126,19 @@ Future<void> _exportPalomeroBackup(BuildContext context, Map<String,dynamic> dat
       return value;
     }
     final exportedData=portable(jsonDecode(jsonEncode(data)));
-    final jsonBytes=utf8.encode(const JsonEncoder.withIndent('  ').convert(exportedData));
-    archive.addFile(ArchiveFile('PALOMERO_QBANO/Registros/datos_palomero.json',jsonBytes.length,jsonBytes));
+    void addJson(String path,dynamic value) {
+      final bytes=utf8.encode(const JsonEncoder.withIndent('  ').convert(value));
+      archive.addFile(ArchiveFile('PALOMERO_QBANO/$path',bytes.length,bytes));
+    }
+    addJson('Registros/datos_palomero.json',exportedData);
+    addJson('Palomas/palomas.json',exportedData['birds']??[]);
+    addJson('Parejas/parejas.json',exportedData['pairs']??[]);
+    addJson('Capturas/capturas.json',exportedData['captures']??[]);
+    addJson('Salud/recordatorios_y_tratamientos.json',exportedData['reminders']??[]);
     final mediaIndex=utf8.encode(const JsonEncoder.withIndent('  ').convert(mediaPaths.map((k,v)=>MapEntry(k,v))));
     archive.addFile(ArchiveFile('PALOMERO_QBANO/Registros/referencias_multimedia.json',mediaIndex.length,mediaIndex));
     final readme=utf8.encode('COPIA DE SEGURIDAD PALOMERO QBANO\n\nIncluye los registros de palomas, parejas, capturas y salud, junto con las fotos, vídeos y el logo que todavía estén disponibles en el dispositivo.\n\nLos datos están en Registros/datos_palomero.json. Las rutas de fotos y vídeos dentro de ese archivo son relativas a esta carpeta.\n');
-    archive.addFile(ArchiveFile('PALOMERO_QBANO/LEEME.txt',readme.length,readme));
+    archive.addFile(ArchiveFile('PALOMERO_QBANO/Documentos/LEEME.txt',readme.length,readme));
     final zipped=ZipEncoder().encode(archive);
     if(zipped==null) throw Exception('No se pudo crear el archivo ZIP.');
     final temp=await getTemporaryDirectory();
