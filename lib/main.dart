@@ -72,7 +72,9 @@ class PalomeroApp extends StatelessWidget {
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: blue),
       appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0),
-      navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.22), elevation: 10),
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.24), elevation: 10,
+        labelTextStyle: MaterialStateProperty.resolveWith((states)=>TextStyle(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0),fontSize:10,fontWeight:FontWeight.w700)),
+        iconTheme: MaterialStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0)))),
       inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
     home: const AppShell(),
@@ -284,11 +286,11 @@ class BirdDetail extends StatelessWidget {
             const SizedBox(height:12),FilledButton(onPressed:()async{final changed=await onEdit(bird);if(changed&&context.mounted)Navigator.pop(context);},style:FilledButton.styleFrom(backgroundColor:blue),child:const Text('EDITAR FICHA',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold)))
           ]))
         ])),
-        const SizedBox(height:22),const _Label('ÁRBOL GENEALÓGICO',null,navy),
+        const SizedBox(height:22),const _Label('ÁRBOL GENEALÓGICO',null,Colors.white),
         _GenealogyTree(father:father,mother:mother,children:children),
-        const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,navy),
+        const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,Colors.white),
         _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
-        const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
+        const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,Colors.white),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
         ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'].toString(),onEdit:onEditCapture)),
         const SizedBox(height:12),FilledButton.icon(onPressed:()=>onAddCapture(bird['id'].toString()),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)),icon:const Icon(Icons.add_a_photo),label:const Text('AÑADIR CAPTURA DE ESTE EJEMPLAR'))
@@ -305,7 +307,7 @@ class PairsPage extends StatelessWidget {
     const TopHeader(title:'Parejas',subtitle:'Organiza uniones y consulta genealogía'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('CREAR NUEVA PAREJA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
-      const SizedBox(height:24),const _Label('PAREJAS REGISTRADAS',null,navy),
+      const SizedBox(height:24),const _Label('PAREJAS REGISTRADAS',null,Colors.white),
       if(pairs.isEmpty)const _Empty('Todavía no hay parejas registradas.'),
       ...pairs.map((p){final m=find(p['maleId']),f=find(p['femaleId']);return Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(top:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17),side:const BorderSide(color:Color(0xFFDCE4EB))),child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
         Row(children:[
@@ -343,7 +345,7 @@ class CapturesPage extends StatelessWidget {
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('CAPTURAS DEL AÑO',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),const SizedBox(height:5),const Text('RESUMEN ANUAL',style:TextStyle(color:muted,fontSize:12)),Text('$count',style:const TextStyle(color:blue,fontSize:30,fontWeight:FontWeight.w900))
         ])),
-        const SizedBox(height:22),_Label('REGISTROS',captures.length,navy),
+        const SizedBox(height:22),_Label('REGISTROS',captures.length,Colors.white),
         if(ordered.isEmpty)const _Empty('Todavía no hay capturas registradas.'),
         ...ordered.map((c)=>_CaptureCard(capture:c,performer:name(c['birdId']),onEdit:onEdit)),
         const SizedBox(height:14),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('AÑADIR CAPTURA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
@@ -372,11 +374,11 @@ class StatsPage extends StatelessWidget {
     return Scaffold(backgroundColor:bg,body:Column(children:[
       const TopHeader(title:'Estadísticas',subtitle:'Consulta la evolución de tu palomar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-        const Text('RESUMEN ANUAL',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),
+        const Text('RESUMEN ANUAL',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
         const SizedBox(height:14),GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.55,children:[
           _StatBox('Palomas','${birds.length}',blue),_StatBox('Machos','$males',navy),_StatBox('Hembras','$females',red),_StatBox('Capturas','$annual',blue)
         ]),
-        const SizedBox(height:30),const Text('ACTIVIDAD DE CAPTURAS',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),
+        const SizedBox(height:30),const Text('ACTIVIDAD DE CAPTURAS',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
         const SizedBox(height:14),Container(height:210,width:double.infinity,alignment:Alignment.center,padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Text(captures.isEmpty?'Las estadísticas se actualizarán cuando registres tus ejemplares y capturas.':'Tienes $annual capturas registradas este año.',textAlign:TextAlign.center,style:const TextStyle(color:muted,height:1.8)))
       ]))
     ]));
@@ -493,7 +495,7 @@ class _ReminderFormState extends State<ReminderForm>{
 class _GenealogyTree extends StatelessWidget {
   final Map<String,dynamic>? father,mother;final List<Map<String,dynamic>> children;
   const _GenealogyTree({required this.father,required this.mother,required this.children});
-  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
+  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFFEAF2FC),borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:[Row(children:[_parent('PADRE',father,blue),const SizedBox(width:10),_parent('MADRE',mother,red)]),const Padding(padding:EdgeInsets.symmetric(vertical:7),child:Icon(Icons.account_tree,color:muted)),const Text('DESCENDENCIA',style:TextStyle(color:navy,fontSize:10,fontWeight:FontWeight.w900)),if(children.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Sin descendencia registrada',style:TextStyle(color:muted,fontSize:11))),...children.map((b)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.flutter_dash,color:blue),title:Text('${b['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),subtitle:Text('Anillo: ${b['ring']} · ${b['sex']}',style:const TextStyle(color:muted,fontSize:10))))]));
 }
 
@@ -721,7 +723,7 @@ class HealthPage extends StatelessWidget {
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
         Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),child:const Row(children:[Icon(Icons.calendar_month,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('ALMANAQUE DEL PALOMAR',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('Vacunas, tratamientos, limpieza y eventos.',style:TextStyle(color:Color(0xFFD5E2F0),fontSize:11))]))])),
         const SizedBox(height:16),FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add_alarm),label:const Text('AÑADIR EVENTO Y ALARMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))),
-        const SizedBox(height:20),const _Label('EVENTOS PROGRAMADOS',null,navy),
+        const SizedBox(height:20),const _Label('EVENTOS PROGRAMADOS',null,Colors.white),
         if(ordered.isEmpty)const _Empty('Todavía no hay eventos en el almanaque.'),
         ...ordered.map((r)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(top:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFDCE4EB))),child:ListTile(
           leading:Icon(r['alarm']==true?Icons.alarm_on:Icons.event_note,color:r['alarm']==true?red:blue),
