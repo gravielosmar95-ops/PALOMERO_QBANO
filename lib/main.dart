@@ -711,8 +711,6 @@ class _Label extends StatelessWidget {
 }
 class _Empty extends StatelessWidget {final String text;const _Empty(this.text);@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(vertical:18),child:Text(text,style:const TextStyle(color:muted,fontSize:12)));}
 class _InfoBox extends StatelessWidget {final Map<String,dynamic> rows;const _InfoBox({required this.rows});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:rows.entries.map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[Expanded(child:Text(e.key,style:const TextStyle(color:muted,fontSize:12))),Text('${e.value}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))]))).toList()));}
-).hasMatch(time.text.trim());if(title.text.trim().isEmpty||d==null||!validTime)return;final r=widget.initialReminder;Navigator.pop(context,{...?r,'id':r==null?DateTime.now().microsecondsSinceEpoch.toString():r['id'],'title':title.text.trim(),'kind':kind,'date':date.text.trim(),'time':time.text.trim(),'note':note.text.trim(),'alarm':alarm});},child:const Text('GUARDAR'))]);
-}
 class HealthPage extends StatelessWidget {
   final List<Map<String,dynamic>> reminders;final VoidCallback onAdd;
   final Future<void> Function(Map<String,dynamic>) onEdit,onDelete;
