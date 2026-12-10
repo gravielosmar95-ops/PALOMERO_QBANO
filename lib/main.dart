@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:archive/archive.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
@@ -79,6 +81,72 @@ class PalomeroApp extends StatelessWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
     home: const AppShell(),
   );
+}
+
+
+Future<void> _exportPalomeroBackup(BuildContext context, Map<String,dynamic> data) async {
+  showDialog<void>(context:context,barrierDismissible:false,builder:(_)=>const AlertDialog(
+    content:Row(children:[CircularProgressIndicator(),SizedBox(width:16),Expanded(child:Text('Preparando copia de seguridad...'))]),
+  ));
+  try {
+    final archive=Archive();
+    final mediaPaths=<String,String>{};
+    final usedNames=<String>{};
+    Future<void> addMedia(dynamic rawPath,String folder) async {
+      if(rawPath is! String || rawPath.isEmpty || mediaPaths.containsKey(rawPath)) return;
+      final file=File(rawPath);
+      if(!await file.exists()) return;
+      final original=file.uri.pathSegments.isNotEmpty?file.uri.pathSegments.last:'archivo';
+      final dot=original.lastIndexOf('.');
+      final stem=dot>0?original.substring(0,dot):original;
+      final ext=dot>0?original.substring(dot):'';
+      var name=original;
+      var n=2;
+      while(usedNames.contains('${folder}/${name}')) { name='${stem}_${n}${ext}'; n++; }
+      usedNames.add('${folder}/${name}');
+      final relative='${folder}/${name}';
+      final bytes=await file.readAsBytes();
+      archive.addFile(ArchiveFile('PALOMERO_QBANO/${relative}',bytes.length,bytes));
+      mediaPaths[rawPath]=relative;
+    }
+    for(final bird in (data['birds'] as List? ?? [])) {
+      if(bird is Map) await addMedia(bird['photo'],'Fotos/Palomas');
+    }
+    for(final capture in (data['captures'] as List? ?? [])) {
+      if(capture is Map) {
+        await addMedia(capture['photo'],'Fotos/Capturas');
+        await addMedia(capture['video'],'Videos/Capturas');
+      }
+    }
+    await addMedia(data['logo'],'Logo');
+    dynamic portable(dynamic value) {
+      if(value is Map) return value.map((key,val)=>MapEntry(key.toString(),portable(val)));
+      if(value is List) return value.map(portable).toList();
+      if(value is String && mediaPaths.containsKey(value)) return mediaPaths[value];
+      return value;
+    }
+    final exportedData=portable(jsonDecode(jsonEncode(data)));
+    final jsonBytes=utf8.encode(const JsonEncoder.withIndent('  ').convert(exportedData));
+    archive.addFile(ArchiveFile('PALOMERO_QBANO/Registros/datos_palomero.json',jsonBytes.length,jsonBytes));
+    final mediaIndex=utf8.encode(const JsonEncoder.withIndent('  ').convert(mediaPaths.map((k,v)=>MapEntry(k,v))));
+    archive.addFile(ArchiveFile('PALOMERO_QBANO/Registros/referencias_multimedia.json',mediaIndex.length,mediaIndex));
+    final readme=utf8.encode('COPIA DE SEGURIDAD PALOMERO QBANO\n\nIncluye los registros de palomas, parejas, capturas y salud, junto con las fotos, vídeos y el logo que todavía estén disponibles en el dispositivo.\n\nLos datos están en Registros/datos_palomero.json. Las rutas de fotos y vídeos dentro de ese archivo son relativas a esta carpeta.\n');
+    archive.addFile(ArchiveFile('PALOMERO_QBANO/LEEME.txt',readme.length,readme));
+    final zipped=ZipEncoder().encode(archive);
+    if(zipped==null) throw Exception('No se pudo crear el archivo ZIP.');
+    final temp=await getTemporaryDirectory();
+    final now=DateTime.now();
+    final stamp='${now.year}${now.month.toString().padLeft(2,'0')}${now.day.toString().padLeft(2,'0')}_${now.hour.toString().padLeft(2,'0')}${now.minute.toString().padLeft(2,'0')}';
+    final output=File('${temp.path}/PALOMERO_QBANO_${stamp}.zip');
+    await output.writeAsBytes(zipped,flush:true);
+    if(context.mounted) Navigator.of(context,rootNavigator:true).pop();
+    await Share.shareXFiles([XFile(output.path)],text:'Copia completa de PALOMERO QBANO');
+  } catch(e) {
+    if(context.mounted) {
+      Navigator.of(context,rootNavigator:true).pop();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('No se pudo exportar la copia: $e')));
+    }
+  }
 }
 
 class AppShell extends StatefulWidget {
@@ -177,7 +245,7 @@ class _AppShellState extends State<AppShell> {
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(birds:birds,captures:captures),
       HealthPage(reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
-      MorePage(data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();}),
+      MorePage(data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();},onExport:()=>_exportPalomeroBackup(context,data)),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:navy,indicatorColor:blue.withOpacity(.24),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
@@ -435,14 +503,14 @@ class _StatBox extends StatelessWidget {
 }
 
 class MorePage extends StatelessWidget {
-  final Map<String,dynamic> data;final VoidCallback onStats;final ValueChanged<String> onName;
-  const MorePage({super.key,required this.data,required this.onStats,required this.onName});
+  final Map<String,dynamic> data;final VoidCallback onStats;final ValueChanged<String> onName;final VoidCallback onExport;
+  const MorePage({super.key,required this.data,required this.onStats,required this.onName,required this.onExport});
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
       _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null){data['logo']=saved;onName(data['loft']??'Mi palomar');}}}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
-      _SettingTile(icon:Icons.upload_outlined,title:'Exportar registros',onTap:()=>_info(context,'La exportación de registros a archivo estará disponible en una próxima actualización.')),
+      _SettingTile(icon:Icons.folder_zip_outlined,title:'Exportar todo (fotos, vídeos y datos)',onTap:onExport),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
       _SettingTile(icon:Icons.info_outline,title:'Acerca de PALOMERO QBANO',onTap:()=>showAboutDialog(context:context,applicationName:'PALOMERO QBANO',applicationVersion:'1.0.0',children:const[Text('Tu palomar, organizado.')])),
       const SizedBox(height:12),ListTile(leading:const Icon(Icons.bar_chart,color:blue),title:const Text('Estadísticas',style:TextStyle(color:navy,fontWeight:FontWeight.bold)),trailing:const Icon(Icons.chevron_right),onTap:onStats)
