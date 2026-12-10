@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_picker/image_picker.dart';\nimport 'package:video_player/video_player.dart';
 
 const navy = Color(0xFF102D53);
 const blue = Color(0xFF2165A8);
@@ -57,7 +57,7 @@ class _AppShellState extends State<AppShell> {
     ]),actions:[FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR Y CONTINUAR'))])));
     if(ok==true){data['loft']=name.text.trim().isEmpty?'Mi palomar':name.text.trim();data['logo']=logo;data['configured']=true;await save();}
   }
-  List<Map<String,dynamic>> get birds => (data['birds'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
+  List<Map<String,dynamic>> get birds => (data['birds'] as List).map((e)=>e as Map<String,dynamic>).toList();
   List<Map<String,dynamic>> get pairs => (data['pairs'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get captures => (data['captures'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   Future<void> save() async { final p=await SharedPreferences.getInstance(); await p.setString('palomero_qbano_data_v2',jsonEncode(data)); if(mounted)setState((){}); }
@@ -174,7 +174,7 @@ class BirdDetail extends StatelessWidget {
           ]))
         ])),
         const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,navy),
-        _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
+        _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),\n        if(bird['needsSex']==true) Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('ESTE PICHÓN CUMPLIÓ 6 MESES',style:TextStyle(color:red,fontWeight:FontWeight.w900)),const SizedBox(height:8),const Text('Selecciona su sexo para pasarlo a la categoría correspondiente.'),const SizedBox(height:8),Wrap(spacing:10,children:[FilledButton(onPressed:() { bird['sex']='Macho'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('MACHO')),FilledButton(style:FilledButton.styleFrom(backgroundColor:red),onPressed:() { bird['sex']='Hembra'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('HEMBRA'))])]))),
         const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
         ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'])),
@@ -233,7 +233,7 @@ class _CaptureCard extends StatelessWidget {
   @override Widget build(BuildContext context)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(top:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
     Photo(path:capture['photo'],size:82),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Captura registrada',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),const SizedBox(height:5),
-      Text('Anillo capturado: ${capture['ring']}',style:const TextStyle(color:muted,fontSize:12)),Text('Fecha: ${capture['date']}',style:const TextStyle(color:muted,fontSize:12)),Text('Realizada por: $performer',style:const TextStyle(color:blue,fontSize:12,fontWeight:FontWeight.bold))
+      Text('Anillo capturado: ${capture['ring']}',style:const TextStyle(color:muted,fontSize:12)),Text('Fecha: ${capture['date']}',style:const TextStyle(color:muted,fontSize:12)),Text('Realizada por: $performer',style:const TextStyle(color:blue,fontSize:12,fontWeight:FontWeight.bold)),if(capture['video']!=null) const Text('Vídeo adjunto · hasta 30 s',style:TextStyle(color:red,fontSize:11,fontWeight:FontWeight.bold))
     ]))
   ])));
 }
@@ -585,7 +585,7 @@ class _PairFormState extends State<PairForm>{
   ]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'maleId':male,'femaleId':female}),child:const Text('GUARDAR'))]);
 }
 
-class Photo extends StatelessWidget {
+class VideoPreview extends StatefulWidget { final String path; const VideoPreview({super.key,required this.path}); @override State<VideoPreview> createState()=>_VideoPreviewState(); }\nclass _VideoPreviewState extends State<VideoPreview>{ VideoPlayerController? c; @override void initState(){super.initState();c=VideoPlayerController.file(File(widget.path))..initialize().then((_){if(mounted)setState((){});});} @override void dispose(){c?.dispose();super.dispose();} @override Widget build(BuildContext context){final v=c;if(v==null||!v.value.isInitialized)return const SizedBox.shrink();return Column(children:[AspectRatio(aspectRatio:v.value.aspectRatio,child:VideoPlayer(v)),IconButton(onPressed:()=>setState(()=>v.value.isPlaying?v.pause():v.play()),icon:Icon(v.value.isPlaying?Icons.pause:Icons.play_arrow))]);} }\nclass Photo extends StatelessWidget {
   final String? path;final double size;const Photo({super.key,this.path,required this.size});
   @override Widget build(BuildContext context){final exists=path!=null&&path!.isNotEmpty&&File(path!).existsSync();return ClipRRect(borderRadius:BorderRadius.circular(14),child:Container(width:size,height:size,color:const Color(0xFFE5EFF9),child:exists?Image.file(File(path!),fit:BoxFit.cover):Icon(Icons.flutter_dash,color:blue,size:size*.48)));}
 }
