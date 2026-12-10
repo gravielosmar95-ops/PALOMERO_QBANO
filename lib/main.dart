@@ -70,7 +70,7 @@ class _AppShellState extends State<AppShell> {
       BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save),
       PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture),
-      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
+      StatsPage(birds:birds,captures:captures),\n      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
