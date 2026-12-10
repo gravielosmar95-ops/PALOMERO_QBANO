@@ -283,7 +283,7 @@ class _BirdFormState extends State<BirdForm>{
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo')),const SizedBox(height:8),
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Sexo'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
     const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza'))
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'video':video});},child:const Text('GUARDAR'))]);
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo});},child:const Text('GUARDAR'))]);
 }
 class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;const CaptureForm({super.key,required this.birds});@override State<CaptureForm> createState()=>_CaptureFormState();}
 class _CaptureFormState extends State<CaptureForm>{
