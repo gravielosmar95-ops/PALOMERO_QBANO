@@ -28,7 +28,7 @@ Future<bool> _requestAlarmPermissions(BuildContext context) async {
   final android=alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   if(android==null)return false;
   final notifications=await android.requestNotificationsPermission();
-  final enabled=notifications??await android.areNotificationsEnabled()??true;
+  final enabled=notifications ?? (await android.areNotificationsEnabled()) ?? true;
   if(!enabled){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Debes permitir las notificaciones para activar las alarmas.')));return false;}
   var exact=await android.canScheduleExactNotifications()??false;
   if(!exact){await android.requestExactAlarmsPermission();exact=await android.canScheduleExactNotifications()??false;}
@@ -73,7 +73,6 @@ class PalomeroApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: blue),
       appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.22), elevation: 10),
-      cardTheme: CardThemeData(color: panel, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: line))),
       inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
     home: const AppShell(),
@@ -444,18 +443,53 @@ class ReminderForm extends StatefulWidget {
   @override State<ReminderForm> createState()=>_ReminderFormState();
 }
 class _ReminderFormState extends State<ReminderForm>{
-  late final TextEditingController title,date,time,note;String kind='Salud';bool alarm=true;
-  @override void initState(){super.initState();final r=widget.initialReminder;title=TextEditingController(text:r==null?'':r['title']?.toString()??'');date=TextEditingController(text:r==null?DateTime.now().toIso8601String().substring(0,10):r['date']?.toString()??'');time=TextEditingController(text:r==null?'09:00':r['time']?.toString()??'09:00');note=TextEditingController(text:r==null?'':r['note']?.toString()??'');kind=r==null?'Salud':r['kind']?.toString()??'Salud';alarm=r==null?true:r['alarm']!=false;}
+  late final TextEditingController title,date,time,note;
+  String kind='Salud';
+  bool alarm=true;
+  @override void initState(){
+    super.initState();
+    final r=widget.initialReminder;
+    title=TextEditingController(text:r==null?'':r['title']?.toString()??'');
+    date=TextEditingController(text:r==null?DateTime.now().toIso8601String().substring(0,10):r['date']?.toString()??'');
+    time=TextEditingController(text:r==null?'09:00':r['time']?.toString()??'09:00');
+    note=TextEditingController(text:r==null?'':r['note']?.toString()??'');
+    kind=r==null?'Salud':r['kind']?.toString()??'Salud';
+    alarm=r==null?true:r['alarm']!=false;
+  }
   @override void dispose(){title.dispose();date.dispose();time.dispose();note.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.initialReminder==null?'Nuevo evento del almanaque':'Editar evento'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextField(controller:title,decoration:const InputDecoration(labelText:'Evento (vacuna, limpieza, vitaminas...)')),
-    const SizedBox(height:8),DropdownButtonFormField<String>(value:kind,decoration:const InputDecoration(labelText:'Tipo'),items:const ['Salud','Vacunación','Tratamiento','Limpieza','Cría','Otro'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>kind=v??'Salud')),
-    const SizedBox(height:8),TextField(controller:date,decoration:const InputDecoration(labelText:'Fecha (AAAA-MM-DD)')),
-    const SizedBox(height:8),TextField(controller:time,decoration:const InputDecoration(labelText:'Hora (HH:MM)'),keyboardType:TextInputType.datetime),
-    const SizedBox(height:8),TextField(controller:note,decoration:const InputDecoration(labelText:'Nota (opcional)')),
-    SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Activar alarma'),subtitle:const Text('Se solicitarán permisos del teléfono.'),value:alarm,onChanged:(v)=>setState(()=>alarm=v))
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){final d=DateTime.tryParse(date.text.trim());final validTime=RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]
-
+  @override Widget build(BuildContext context)=>AlertDialog(
+    title:Text(widget.initialReminder==null?'Nuevo evento del almanaque':'Editar evento'),
+    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:title,decoration:const InputDecoration(labelText:'Evento (vacuna, limpieza, vitaminas...)')),
+      const SizedBox(height:8),
+      DropdownButtonFormField<String>(value:kind,decoration:const InputDecoration(labelText:'Tipo'),items:const ['Salud','Vacunación','Tratamiento','Limpieza','Cría','Otro'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>kind=v??'Salud')),
+      const SizedBox(height:8),
+      TextField(controller:date,decoration:const InputDecoration(labelText:'Fecha (AAAA-MM-DD)')),
+      const SizedBox(height:8),
+      TextField(controller:time,decoration:const InputDecoration(labelText:'Hora (HH:MM)'),keyboardType:TextInputType.datetime),
+      const SizedBox(height:8),
+      TextField(controller:note,decoration:const InputDecoration(labelText:'Nota (opcional)')),
+      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Activar alarma'),subtitle:const Text('La aplicación solicitará permiso al teléfono.'),value:alarm,onChanged:(v)=>setState(()=>alarm=v))
+    ])),
+    actions:[
+      TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),
+      FilledButton(onPressed:(){
+        final parsed=DateTime.tryParse(date.text.trim());
+        final validTime=RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]$').hasMatch(time.text.trim());
+        if(title.text.trim().isEmpty||parsed==null||!validTime){
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Revisa el título, la fecha y la hora.')));
+          return;
+        }
+        final r=widget.initialReminder;
+        Navigator.pop(context,{
+          ...?r,
+          'id':r==null?DateTime.now().microsecondsSinceEpoch.toString():r['id'],
+          'title':title.text.trim(),'kind':kind,'date':date.text.trim(),
+          'time':time.text.trim(),'note':note.text.trim(),'alarm':alarm
+        });
+      },child:const Text('GUARDAR'))
+    ]);
+}
 class _GenealogyTree extends StatelessWidget {
   final Map<String,dynamic>? father,mother;final List<Map<String,dynamic>> children;
   const _GenealogyTree({required this.father,required this.mother,required this.children});
@@ -700,222 +734,3 @@ class HealthPage extends StatelessWidget {
   }
 }
 
-class _GenealogyTree extends StatelessWidget {
-  final Map<String,dynamic>? father,mother;final List<Map<String,dynamic>> children;
-  const _GenealogyTree({required this.father,required this.mother,required this.children});
-  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
-  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:[Row(children:[_parent('PADRE',father,blue),const SizedBox(width:10),_parent('MADRE',mother,red)]),const Padding(padding:EdgeInsets.symmetric(vertical:7),child:Icon(Icons.account_tree,color:muted)),const Text('DESCENDENCIA',style:TextStyle(color:navy,fontSize:10,fontWeight:FontWeight.w900)),if(children.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Sin descendencia registrada',style:TextStyle(color:muted,fontSize:11))),...children.map((b)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.flutter_dash,color:blue),title:Text('${b['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),subtitle:Text('Anillo: ${b['ring']} · ${b['sex']}',style:const TextStyle(color:muted,fontSize:10))))]));
-}
-
-class PairForm extends StatefulWidget {final List<Map<String,dynamic>> males,females;const PairForm({super.key,required this.males,required this.females});@override State<PairForm> createState()=>_PairFormState();}
-class _PairFormState extends State<PairForm>{
-  String? male,female;@override void initState(){super.initState();male=widget.males.first['id'];female=widget.females.first['id'];}
-  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Crear nueva pareja'),content:Column(mainAxisSize:MainAxisSize.min,children:[
-    DropdownButtonFormField<String>(value:male,decoration:const InputDecoration(labelText:'Macho'),items:widget.males.map((b)=>DropdownMenuItem(value:b['id'] as String,child:Text('${b['name']}'))).toList(),onChanged:(v)=>setState(()=>male=v)),
-    const SizedBox(height:10),DropdownButtonFormField<String>(value:female,decoration:const InputDecoration(labelText:'Hembra'),items:widget.females.map((b)=>DropdownMenuItem(value:b['id'] as String,child:Text('${b['name']}'))).toList(),onChanged:(v)=>setState(()=>female=v))
-  ]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'maleId':male,'femaleId':female}),child:const Text('GUARDAR'))]);
-}
-
-class VideoScreen extends StatelessWidget {
-  final String path;
-  const VideoScreen({super.key, required this.path});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Vídeo de la captura')),
-    backgroundColor: Colors.black,
-    body: Center(child: VideoPreview(path: path)),
-  );
-}
-
-class VideoPreview extends StatefulWidget {
-  final String path;
-  const VideoPreview({super.key, required this.path});
-  @override
-  State<VideoPreview> createState() => _VideoPreviewState();
-}
-
-class _VideoPreviewState extends State<VideoPreview> {
-  VideoPlayerController? _controller;
-  String? _error;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeVideo();
-  }
-
-  Future<void> _initializeVideo() async {
-    try {
-      final file = File(widget.path);
-      if (!await file.exists()) {
-        throw Exception('El archivo de vídeo no existe en el almacenamiento de la aplicación.');
-      }
-      if (await file.length() == 0) {
-        throw Exception('El archivo de vídeo está vacío.');
-      }
-
-      final controller = VideoPlayerController.file(
-        file,
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
-      );
-      _controller = controller;
-      controller.addListener(_videoListener);
-
-      await controller.initialize();
-      await controller.setLooping(false);
-      if (!mounted) return;
-      setState(() => _loading = false);
-
-      // Al abrir el vídeo, comenzar la reproducción automáticamente.
-      await controller.play();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'No se pudo reproducir este vídeo. $e';
-      });
-    }
-  }
-
-  void _videoListener() {
-    final controller = _controller;
-    if (!mounted || controller == null) return;
-    if (controller.value.hasError) {
-      setState(() {
-        _loading = false;
-        _error = controller.value.errorDescription ?? 'Error del reproductor de vídeo.';
-      });
-    } else {
-      setState(() {});
-    }
-  }
-
-  Future<void> _togglePlayback() async {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-    try {
-      if (controller.value.isPlaying) {
-        await controller.pause();
-      } else {
-        if (controller.value.position >= controller.value.duration) {
-          await controller.seekTo(Duration.zero);
-        }
-        await controller.play();
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo continuar la reproducción. $e');
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.removeListener(_videoListener);
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    if (_error != null) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.white, size: 42),
-            const SizedBox(height: 12),
-            Text(_error!, textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white)),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () {
-                setState(() {
-                  _error = null;
-                  _loading = true;
-                  _controller = null;
-                });
-                _initializeVideo();
-              },
-              icon: const Icon(Icons.refresh),
-              label: const Text('INTENTAR DE NUEVO'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (_loading || controller == null || !controller.value.isInitialized) {
-      return const Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(color: Colors.white),
-          SizedBox(height: 12),
-          Text('Cargando vídeo...', style: TextStyle(color: Colors.white)),
-        ],
-      );
-    }
-
-    final value = controller.value;
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AspectRatio(
-            aspectRatio: value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
-            child: VideoPlayer(controller),
-          ),
-          VideoProgressIndicator(
-            controller,
-            allowScrubbing: true,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            colors: const VideoProgressColors(
-              playedColor: red,
-              bufferedColor: Colors.white54,
-              backgroundColor: Colors.white24,
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                color: Colors.white,
-                iconSize: 42,
-                onPressed: () => controller.seekTo(Duration.zero),
-                icon: const Icon(Icons.replay),
-              ),
-              IconButton(
-                color: Colors.white,
-                iconSize: 58,
-                onPressed: _togglePlayback,
-                icon: Icon(value.isPlaying ? Icons.pause_circle : Icons.play_circle),
-              ),
-              IconButton(
-                color: Colors.white,
-                iconSize: 42,
-                onPressed: () => controller.seekTo(value.position + const Duration(seconds: 10)),
-                icon: const Icon(Icons.forward_10),
-              ),
-            ],
-          ),
-          Text(
-            '${value.position.inMinutes.toString().padLeft(2, '0')}:${(value.position.inSeconds % 60).toString().padLeft(2, '0')} / ${value.duration.inMinutes.toString().padLeft(2, '0')}:${(value.duration.inSeconds % 60).toString().padLeft(2, '0')}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class Photo extends StatelessWidget {
-  final String? path;final double size;const Photo({super.key,this.path,required this.size});
-  @override Widget build(BuildContext context){final exists=path!=null&&path!.isNotEmpty&&File(path!).existsSync();return ClipRRect(borderRadius:BorderRadius.circular(14),child:Container(width:size,height:size,color:const Color(0xFFE5EFF9),child:exists?Image.file(File(path!),fit:BoxFit.cover):Icon(Icons.flutter_dash,color:blue,size:size*.48)));}
-}
-class _Label extends StatelessWidget {
-  final String title;final int? count;final Color color;const _Label(this.title,this.count,this.color);
-  @override Widget build(BuildContext context)=>Row(children:[Expanded(child:Text(title,style:TextStyle(color:color,fontWeight:FontWeight.w900,fontSize:12,letterSpacing:.5))),if(count!=null)Text('$count',style:const TextStyle(color:muted,fontWeight:FontWeight.bold))]);
-}
-class _Empty extends StatelessWidget {final String text;const _Empty(this.text);@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(vertical:18),child:Text(text,style:const TextStyle(color:muted,fontSize:12)));}
-class _InfoBox extends StatelessWidget {final Map<String,dynamic> rows;const _InfoBox({required this.rows});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:rows.entries.map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[Expanded(child:Text(e.key,style:const TextStyle(color:muted,fontSize:12))),Text('${e.value}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))]))).toList()));}
