@@ -276,24 +276,24 @@ class _SettingTile extends StatelessWidget {
 class BirdForm extends StatefulWidget { const BirdForm({super.key}); @override State<BirdForm> createState()=>_BirdFormState(); }
 class _BirdFormState extends State<BirdForm>{
   final name=TextEditingController(),ring=TextEditingController(),birth=TextEditingController(),color=TextEditingController();String sex='Macho';String? photo;
-  Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.camera,imageQuality:85);if(x!=null)setState(()=>photo=x.path);}
+  Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null)setState(()=>photo=x.path);}
   @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Agregar paloma'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
     TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del ejemplar')),const SizedBox(height:8),
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo')),const SizedBox(height:8),
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Sexo'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
     const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza'))
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo});},child:const Text('GUARDAR'))]);
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'video':video});},child:const Text('GUARDAR'))]);
 }
 class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;const CaptureForm({super.key,required this.birds});@override State<CaptureForm> createState()=>_CaptureFormState();}
 class _CaptureFormState extends State<CaptureForm>{
-  final ring=TextEditingController();String? birdId,photo;
+  final ring=TextEditingController();String? birdId,photo,video;
   @override void initState(){super.initState();birdId=widget.birds.first['id'];}
   @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Añadir captura'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    GestureDetector(onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.camera,imageQuality:85);if(x!=null)setState(()=>photo=x.path);},child:Container(height:140,width:double.infinity,decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(14)),child:photo==null?const Icon(Icons.add_a_photo,color:blue,size:35):ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(photo!),fit:BoxFit.cover)))),
+    GestureDetector(onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null)setState(()=>photo=x.path);},child:Container(height:140,width:double.infinity,decoration:BoxDecoration(color:bg,borderRadius:BorderRadius.circular(14)),child:photo==null?const Icon(Icons.add_a_photo,color:blue,size:35):ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(photo!),fit:BoxFit.cover)))),
     const SizedBox(height:10),TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo de la paloma capturada')),const SizedBox(height:8),
     DropdownButtonFormField<String>(value:birdId,decoration:const InputDecoration(labelText:'Realizada por'),items:widget.birds.map((b)=>DropdownMenuItem(value:b['id'] as String,child:Text('${b['name']}'))).toList(),onChanged:(v)=>setState(()=>birdId=v)),
-    const SizedBox(height:8),const Text('La fecha se guardará automáticamente.')
+    const SizedBox(height:8),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:30));if(x!=null)setState(()=>video=x.path);},icon:const Icon(Icons.video_library),label:Text(video==null?'SELECCIONAR VÍDEO (MÁX. 30 S)':'VÍDEO SELECCIONADO')),const SizedBox(height:8),const Text('La fecha se guardará automáticamente.')
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(photo==null||ring.text.trim().isEmpty)return;Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'birdId':birdId,'ring':ring.text.trim(),'date':DateTime.now().toIso8601String().substring(0,10),'photo':photo});},child:const Text('GUARDAR'))]);
 }
 class PairForm extends StatefulWidget {final List<Map<String,dynamic>> males,females;const PairForm({super.key,required this.males,required this.females});@override State<PairForm> createState()=>_PairFormState();}
