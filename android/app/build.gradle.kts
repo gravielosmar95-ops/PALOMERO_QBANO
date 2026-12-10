@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.palomero_qbano"
-       minSdk = 23
+       minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
