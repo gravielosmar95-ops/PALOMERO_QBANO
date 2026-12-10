@@ -275,7 +275,7 @@ class _SettingTile extends StatelessWidget {
 
 class BirdForm extends StatefulWidget { const BirdForm({super.key}); @override State<BirdForm> createState()=>_BirdFormState(); }
 class _BirdFormState extends State<BirdForm>{
-  final name=TextEditingController(),ring=TextEditingController(),birth=TextEditingController(),color=TextEditingController();String sex='Macho',?photo;
+  final name=TextEditingController(),ring=TextEditingController(),birth=TextEditingController(),color=TextEditingController();String sex='Macho';String? photo;
   Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.camera,imageQuality:85);if(x!=null)setState(()=>photo=x.path);}
   @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Agregar paloma'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
