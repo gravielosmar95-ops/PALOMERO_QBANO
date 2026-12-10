@@ -19,9 +19,9 @@ const line = Color(0xFF24466B);
 final alarmPlugin = FlutterLocalNotificationsPlugin();
 Future<void> _initAlarms() async {
   tzdata.initializeTimeZones();
-  await alarmPlugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  await alarmPlugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),onDidReceiveNotificationResponse:(response) async { if(response.actionId=='STOP_ALARM'&&response.id!=null){await alarmPlugin.cancel(response.id!);} });
   await alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
-    const AndroidNotificationChannel('palomero_health_reminders','Recordatorios de salud',description:'Alarmas del almanaque y cuidados del palomar',importance:Importance.max));
+    const AndroidNotificationChannel('palomero_health_alarm_clock','Alarmas del palomar',description:'Alarmas del almanaque y cuidados del palomar',importance:Importance.max,sound:RawResourceAndroidNotificationSound('palomero_alarm'),audioAttributesUsage:AudioAttributesUsage.alarm));
 }
 Future<bool> _requestAlarmPermissions(BuildContext context) async {
   if (!Platform.isAndroid) return true;
@@ -41,7 +41,7 @@ Future<void> _scheduleReminder(Map<String,dynamic> r) async {
   final id=(r['notificationId'] as num?)?.toInt()??r['id'].toString().hashCode.abs();
   await alarmPlugin.zonedSchedule(id,r['title']?.toString()??'PALOMERO QBANO',r['note']?.toString().isNotEmpty==true?r['note'].toString():'Tienes una actividad programada para tu palomar.',
     tz.TZDateTime.from(dt.toUtc(),tz.UTC),
-    const NotificationDetails(android:AndroidNotificationDetails('palomero_health_reminders','Recordatorios de salud',channelDescription:'Alarmas del almanaque y cuidados del palomar',importance:Importance.max,priority:Priority.high,playSound:true)),
+    const NotificationDetails(android:AndroidNotificationDetails('palomero_health_alarm_clock','Alarmas del palomar',channelDescription:'Sonido de despertador para los cuidados del palomar',importance:Importance.max,priority:Priority.max,category:AndroidNotificationCategory.alarm,playSound:true,sound:RawResourceAndroidNotificationSound('palomero_alarm'),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:true,actions:<AndroidNotificationAction>[AndroidNotificationAction('STOP_ALARM','DETENER',showsUserInterface:false,cancelNotification:true)])),
     androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,payload:r['id']?.toString());
 }
 
@@ -95,8 +95,18 @@ class _AppShellState extends State<AppShell> {
     final raw = p.getString('palomero_qbano_data_v2');
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
     data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('reminders', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
+    await _refreshReminderAlarms();
     _promoteChicks();
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
+  }
+  Future<void> _refreshReminderAlarms() async {
+    final reminders=(data['reminders'] as List).where((item)=>item is Map && item['alarm']==true);
+    for(final item in reminders){
+      final reminder=Map<String,dynamic>.from(item as Map);
+      final id=(reminder['notificationId'] as num?)?.toInt();
+      if(id!=null) await alarmPlugin.cancel(id);
+      try { await _scheduleReminder(reminder); } catch (_) { /* Se conserva el recordatorio aunque Android no permita reprogramarlo. */ }
+    }
   }
   void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
   Future<void> _firstSetup() async {
@@ -267,7 +277,7 @@ class _BirdsPageState extends State<BirdsPage>{
     final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
     Widget card(Map<String,dynamic> b)=>_BirdCard(bird:b,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture);
     return Column(children:[
-      const TopHeader(title:'Palomas',subtitle:'Ejemplares, reproducción y genealogía'),
+      const TopHeader(title:'Palomas',subtitle:'Ejemplares, reproducción y pedigrí'),
       Padding(padding:const EdgeInsets.fromLTRB(14,12,14,8),child:Row(children:[
         _sectionButton('EJEMPLARES',Icons.flutter_dash,0),
         _sectionButton('PAREJAS',Icons.favorite,1),
@@ -316,7 +326,7 @@ class BirdDetail extends StatelessWidget {
             const SizedBox(height:12),FilledButton(onPressed:()async{final changed=await onEdit(bird);if(changed&&context.mounted)Navigator.pop(context);},style:FilledButton.styleFrom(backgroundColor:blue),child:const Text('EDITAR FICHA',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold)))
           ]))
         ])),
-        const SizedBox(height:22),const _Label('ÁRBOL GENEALÓGICO',null,Colors.white),
+        const SizedBox(height:22),const _Label('PEDIGRÍ',null,Colors.white),
         _GenealogyTree(father:father,mother:mother,children:children),
         const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,Colors.white),
         _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
@@ -347,13 +357,13 @@ class PairsPage extends StatelessWidget {
         if(m!=null) ExpansionTile(
           tilePadding:EdgeInsets.zero,
           leading:const Icon(Icons.account_tree,color:blue),
-          title:const Text('ÁRBOL GENEALÓGICO DEL MACHO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
+          title:const Text('PEDIGRÍ DEL MACHO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
           children:[_GenealogyTree(father:find(m['sireId']),mother:find(m['damId']),children:birds.where((b)=>b['sireId']==m['id']||b['damId']==m['id']).toList())],
         ),
         if(f!=null) ExpansionTile(
           tilePadding:EdgeInsets.zero,
           leading:const Icon(Icons.account_tree,color:red),
-          title:const Text('ÁRBOL GENEALÓGICO DE LA HEMBRA',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
+          title:const Text('PEDIGRÍ DE LA HEMBRA',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11)),
           children:[_GenealogyTree(father:find(f['sireId']),mother:find(f['damId']),children:birds.where((b)=>b['sireId']==f['id']||b['damId']==f['id']).toList())],
         ),
         const SizedBox(height:8),
@@ -463,7 +473,7 @@ class _BirdFormState extends State<BirdForm>{
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo')),const SizedBox(height:8),
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Categoría'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra')),DropdownMenuItem(value:'Pichón',child:Text('Pichón'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
     const SizedBox(height:8),TextField(controller:birth,decoration:const InputDecoration(labelText:'Fecha de nacimiento')),const SizedBox(height:8),TextField(controller:color,decoration:const InputDecoration(labelText:'Color / raza')),
-    const SizedBox(height:12),const Align(alignment:Alignment.centerLeft,child:Text('PADRES · ÁRBOL GENEALÓGICO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))),
+    const SizedBox(height:12),const Align(alignment:Alignment.centerLeft,child:Text('PADRES · PEDIGRÍ',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))),
     const SizedBox(height:8),DropdownButtonFormField<String?>(value:sireId,decoration:const InputDecoration(labelText:'Padre (macho)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Macho'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>sireId=v)),
     const SizedBox(height:8),DropdownButtonFormField<String?>(value:damId,decoration:const InputDecoration(labelText:'Madre (hembra)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Hembra'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>damId=v))
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||ring.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'sireId':sireId,'damId':damId});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
