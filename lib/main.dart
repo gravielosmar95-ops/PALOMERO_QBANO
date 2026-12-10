@@ -42,7 +42,7 @@ Future<void> _scheduleReminder(Map<String,dynamic> r) async {
   await alarmPlugin.zonedSchedule(id,r['title']?.toString()??'PALOMERO QBANO',r['note']?.toString().isNotEmpty==true?r['note'].toString():'Tienes una actividad programada para tu palomar.',
     tz.TZDateTime.from(dt.toUtc(),tz.UTC),
     const NotificationDetails(android:AndroidNotificationDetails('palomero_health_reminders','Recordatorios de salud',channelDescription:'Alarmas del almanaque y cuidados del palomar',importance:Importance.max,priority:Priority.high,playSound:true)),
-    androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,payload:r['id']?.toString());
+    androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,payload:r['id']?.toString());
 }
 
 Future<String?> _persistMedia(XFile? file, String folder) async {
