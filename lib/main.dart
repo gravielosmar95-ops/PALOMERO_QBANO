@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';\nimport 'package:video_player/video_player.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 const navy = Color(0xFF102D53);
 const blue = Color(0xFF2165A8);
@@ -43,7 +44,8 @@ class _AppShellState extends State<AppShell> {
     final p = await SharedPreferences.getInstance();
     final raw = p.getString('palomero_qbano_data_v2');
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
-    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);\n    _promoteChicks();
+    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
+    _promoteChicks();
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
   }
   void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
@@ -80,15 +82,16 @@ class _AppShellState extends State<AppShell> {
       BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save),
       PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture),
-      StatsPage(birds:birds,captures:captures),\n      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
+      StatsPage(birds:birds,captures:captures),
+      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
         destinations:const[
-          NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Inicio'),
           NavigationDestination(icon:Icon(Icons.radio_button_unchecked),selectedIcon:Icon(Icons.circle),label:'Palomas'),
           NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Parejas'),
           NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),selectedIcon:Icon(Icons.auto_awesome),label:'Capturas'),
+          NavigationDestination(icon:Icon(Icons.bar_chart_outlined),selectedIcon:Icon(Icons.bar_chart),label:'Estadísticas'),
           NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'Config.')]));
   }
 }
@@ -148,7 +151,10 @@ class _BirdsPageState extends State<BirdsPage>{
         ...females.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
         if(males.isEmpty)const _Empty('No hay machos registrados.'),
-        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),\n        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),\n        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),\n        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
+        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),
+        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]))]);
   }
@@ -174,7 +180,8 @@ class BirdDetail extends StatelessWidget {
           ]))
         ])),
         const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,navy),
-        _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),\n        if(bird['needsSex']==true) Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('ESTE PICHÓN CUMPLIÓ 6 MESES',style:TextStyle(color:red,fontWeight:FontWeight.w900)),const SizedBox(height:8),const Text('Selecciona su sexo para pasarlo a la categoría correspondiente.'),const SizedBox(height:8),Wrap(spacing:10,children:[FilledButton(onPressed:() { bird['sex']='Macho'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('MACHO')),FilledButton(style:FilledButton.styleFrom(backgroundColor:red),onPressed:() { bird['sex']='Hembra'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('HEMBRA'))])]))),
+        _InfoBox(rows:{'Fecha de nacimiento':bird['birth']??'—','Color / raza':bird['color']??'—'}),
+        if(bird['needsSex']==true) Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('ESTE PICHÓN CUMPLIÓ 6 MESES',style:TextStyle(color:red,fontWeight:FontWeight.w900)),const SizedBox(height:8),const Text('Selecciona su sexo para pasarlo a la categoría correspondiente.'),const SizedBox(height:8),Wrap(spacing:10,children:[FilledButton(onPressed:() { bird['sex']='Macho'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('MACHO')),FilledButton(style:FilledButton.styleFrom(backgroundColor:red),onPressed:() { bird['sex']='Hembra'; bird.remove('needsSex'); onSave(); Navigator.pop(context); },child:const Text('HEMBRA'))])]))),
         const SizedBox(height:22),_Label('CAPTURAS REALIZADAS',own.length,navy),
         if(own.isEmpty)const _Empty('Este ejemplar todavía no tiene capturas registradas.'),
         ...own.map((c)=>_CaptureCard(capture:c,performer:bird['name'])),
@@ -268,7 +275,8 @@ class MorePage extends StatelessWidget {
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),\nimport 'dart:convert';
+      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -313,7 +321,8 @@ class _AppShellState extends State<AppShell> {
     final p = await SharedPreferences.getInstance();
     final raw = p.getString('palomero_qbano_data_v2');
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
-    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);\n    _promoteChicks();
+    data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
+    _promoteChicks();
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
   }
   void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
@@ -350,7 +359,8 @@ class _AppShellState extends State<AppShell> {
       BirdsPage(birds:birds,captures:captures,onAdd:addBird,onSave:save),
       PairsPage(pairs:pairs,birds:birds,onAdd:addPair,onDelete:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(captures:captures,birds:birds,onAdd:addCapture),
-      StatsPage(birds:birds,captures:captures),\n      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
+      StatsPage(birds:birds,captures:captures),
+      MorePage(data:data,onStats:()=>setState(()=>tab=4),onName:(s)async{data['loft']=s;await save();}),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab==0?0:tab-1,onDestinationSelected:(i)=>setState(()=>tab=i+1),
@@ -418,7 +428,10 @@ class _BirdsPageState extends State<BirdsPage>{
         ...females.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
         if(males.isEmpty)const _Empty('No hay machos registrados.'),
-        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),\n        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),\n        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),\n        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        ...males.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
+        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
+        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),
+        ...chicks.map((b)=>_BirdCard(bird:b,captures:widget.captures,onSave:widget.onSave)),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]))]);
   }
@@ -538,7 +551,8 @@ class MorePage extends StatelessWidget {
   @override Widget build(BuildContext context)=>Column(children:[
     const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),\n      _SettingTile(icon:Icons.home_outlined,title:'Nombre del palomar',onTap:()async{final c=TextEditingController(text:data['loft']??'Mi palomar');final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Datos del palomar'),content:TextField(controller:c,decoration:const InputDecoration(labelText:'Nombre del palomar')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR'))]));if(ok==true&&c.text.trim().isNotEmpty)onName(c.text.trim());}),
+      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){data['logo']=x.path;onName(data['loft']??'Mi palomar');}}),
+      _SettingTile(icon:Icons.home_outlined,title:'Nombre del palomar',onTap:()async{final c=TextEditingController(text:data['loft']??'Mi palomar');final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Datos del palomar'),content:TextField(controller:c,decoration:const InputDecoration(labelText:'Nombre del palomar')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR'))]));if(ok==true&&c.text.trim().isNotEmpty)onName(c.text.trim());}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
       _SettingTile(icon:Icons.upload_outlined,title:'Exportar registros',onTap:()=>_info(context,'La exportación de registros a archivo estará disponible en una próxima actualización.')),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
@@ -585,7 +599,9 @@ class _PairFormState extends State<PairForm>{
   ]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:()=>Navigator.pop(context,{'id':DateTime.now().microsecondsSinceEpoch.toString(),'maleId':male,'femaleId':female}),child:const Text('GUARDAR'))]);
 }
 
-class VideoPreview extends StatefulWidget { final String path; const VideoPreview({super.key,required this.path}); @override State<VideoPreview> createState()=>_VideoPreviewState(); }\nclass _VideoPreviewState extends State<VideoPreview>{ VideoPlayerController? c; @override void initState(){super.initState();c=VideoPlayerController.file(File(widget.path))..initialize().then((_){if(mounted)setState((){});});} @override void dispose(){c?.dispose();super.dispose();} @override Widget build(BuildContext context){final v=c;if(v==null||!v.value.isInitialized)return const SizedBox.shrink();return Column(children:[AspectRatio(aspectRatio:v.value.aspectRatio,child:VideoPlayer(v)),IconButton(onPressed:()=>setState(()=>v.value.isPlaying?v.pause():v.play()),icon:Icon(v.value.isPlaying?Icons.pause:Icons.play_arrow))]);} }\nclass Photo extends StatelessWidget {
+class VideoPreview extends StatefulWidget { final String path; const VideoPreview({super.key,required this.path}); @override State<VideoPreview> createState()=>_VideoPreviewState(); }
+class _VideoPreviewState extends State<VideoPreview>{ VideoPlayerController? c; @override void initState(){super.initState();c=VideoPlayerController.file(File(widget.path))..initialize().then((_){if(mounted)setState((){});});} @override void dispose(){c?.dispose();super.dispose();} @override Widget build(BuildContext context){final v=c;if(v==null||!v.value.isInitialized)return const SizedBox.shrink();return Column(children:[AspectRatio(aspectRatio:v.value.aspectRatio,child:VideoPlayer(v)),IconButton(onPressed:()=>setState(()=>v.value.isPlaying?v.pause():v.play()),icon:Icon(v.value.isPlaying?Icons.pause:Icons.play_arrow))]);} }
+class Photo extends StatelessWidget {
   final String? path;final double size;const Photo({super.key,this.path,required this.size});
   @override Widget build(BuildContext context){final exists=path!=null&&path!.isNotEmpty&&File(path!).existsSync();return ClipRRect(borderRadius:BorderRadius.circular(14),child:Container(width:size,height:size,color:const Color(0xFFE5EFF9),child:exists?Image.file(File(path!),fit:BoxFit.cover):Icon(Icons.flutter_dash,color:blue,size:size*.48)));}
 }
