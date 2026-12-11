@@ -732,10 +732,56 @@ class PairsPage extends StatelessWidget {
   Map<String,dynamic>? find(String? id){for(final b in birds){if(b['id']==id)return b;}return null;}
   Widget _categoryButton(BuildContext context,String label,String sex,Color color,IconData icon) {
     final count=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).length;
-    return SizedBox(width:double.infinity,child:Padding(padding:const EdgeInsets.only(bottom:10),child:FilledButton.icon(
-      onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))),
-      icon:Icon(icon),label:Text('$label  ·  $count'),style:FilledButton.styleFrom(backgroundColor:color,padding:const EdgeInsets.all(15),alignment:Alignment.centerLeft)
-    )));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))),
+          child: Ink(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [color.withOpacity(.30), const Color(0xFF10243D)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: color, width: 1.6),
+              boxShadow: [BoxShadow(color: color.withOpacity(.16), blurRadius: 12, spreadRadius: 1)],
+            ),
+            child: Row(children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(.20),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color, width: 1.5),
+                ),
+                child: Stack(alignment: Alignment.center, children: [
+                  Icon(Icons.flutter_dash, color: Colors.white, size: 34),
+                  Positioned(right: 1, bottom: 0, child: Icon(icon, color: color, size: 23)),
+                ]),
+              ),
+              const SizedBox(width: 15),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                  const SizedBox(height: 4),
+                  Text('$count ejemplares registrados', style: const TextStyle(color: Color(0xFFD5E2F0), fontSize: 11, fontWeight: FontWeight.w600)),
+                ],
+              )),
+              Icon(Icons.arrow_forward_ios_rounded, color: color, size: 23),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
       const _Label('CATEGORÍAS DE PALOMAS',null,Colors.white),
