@@ -706,6 +706,41 @@ class _BirdsPageState extends State<BirdsPage>{
       style:FilledButton.styleFrom(backgroundColor:selected?blue.withOpacity(.25):panel,foregroundColor:selected?const Color(0xFF8FC3FF):const Color(0xFFD5E2F0),side:BorderSide(color:selected?blue:line),padding:const EdgeInsets.symmetric(vertical:13)),
     )));
   }
+  Widget _categoryButton(BuildContext context,String label,String sex,Color color,IconData icon) {
+    final count=widget.birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture))),
+          child: Ink(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors:[color.withOpacity(.30),const Color(0xFF10243D)],begin:Alignment.centerLeft,end:Alignment.centerRight),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: color, width: 1.6),
+              boxShadow: [BoxShadow(color: color.withOpacity(.16), blurRadius: 12, spreadRadius: 1)],
+            ),
+            child: Row(children: [
+              Container(width:58,height:58,decoration:BoxDecoration(color:color.withOpacity(.20),shape:BoxShape.circle,border:Border.all(color:color,width:1.5)),
+                child:Stack(alignment:Alignment.center,children:[const Icon(Icons.flutter_dash,color:Colors.white,size:34),Positioned(right:1,bottom:0,child:Icon(icon,color:color,size:23))])),
+              const SizedBox(width:15),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(label,style:TextStyle(color:color,fontSize:17,fontWeight:FontWeight.w900,letterSpacing:.8)),
+                const SizedBox(height:4),
+                Text('$count ejemplares registrados',style:const TextStyle(color:Color(0xFFD5E2F0),fontSize:11,fontWeight:FontWeight.w600)),
+              ])),
+              Icon(Icons.arrow_forward_ios_rounded,color:color,size:23),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
   @override Widget build(BuildContext context){
     final filtered=widget.birds.where((b)=>('${b['name']} ${b['ring']}').toLowerCase().contains(query.toLowerCase())).toList();
     final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
@@ -718,13 +753,14 @@ class _BirdsPageState extends State<BirdsPage>{
       ])),
       Expanded(child:section==0?ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
         TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Buscar por nombre o anillo')),
-        const SizedBox(height:20),_Label('HEMBRAS',females.length,const Color(0xFFFF69B4)),
-        if(females.isEmpty)const _Empty('No hay hembras registradas.'),...females.map(card),
-        const SizedBox(height:17),_Label('MACHOS',males.length,blue),
-        if(males.isEmpty)const _Empty('No hay machos registrados.'),...males.map(card),
-        const SizedBox(height:17),_Label('PICHONES',chicks.length,const Color(0xFFFFD54F)),
-        if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),...chicks.map(card),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
+        const SizedBox(height:18),
+        const _Label('CATEGORÍAS DE EJEMPLARES',null,Colors.white),
+        const SizedBox(height:12),
+        _categoryButton(context,'HEMBRAS','Hembra',const Color(0xFFFF69B4),Icons.female),
+        _categoryButton(context,'MACHOS','Macho',blue,Icons.male),
+        _categoryButton(context,'PICHONES','Pichón',const Color(0xFFFFD54F),Icons.child_care),
+        const SizedBox(height:6),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
       ]):PairsPage(pairs:widget.pairs,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
     ]);
   }
@@ -781,66 +817,7 @@ class PairsPage extends StatelessWidget {
   final Future<void> Function(Map<String,dynamic>) onAddChick;
   const PairsPage({super.key,required this.pairs,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddChick,required this.onDelete});
   Map<String,dynamic>? find(String? id){for(final b in birds){if(b['id']==id)return b;}return null;}
-  Widget _categoryButton(BuildContext context,String label,String sex,Color color,IconData icon) {
-    final count=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).length;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))),
-          child: Ink(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [color.withOpacity(.30), const Color(0xFF10243D)],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: color, width: 1.6),
-              boxShadow: [BoxShadow(color: color.withOpacity(.16), blurRadius: 12, spreadRadius: 1)],
-            ),
-            child: Row(children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(.20),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: color, width: 1.5),
-                ),
-                child: Stack(alignment: Alignment.center, children: [
-                  Icon(Icons.flutter_dash, color: Colors.white, size: 34),
-                  Positioned(right: 1, bottom: 0, child: Icon(icon, color: color, size: 23)),
-                ]),
-              ),
-              const SizedBox(width: 15),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                  const SizedBox(height: 4),
-                  Text('$count ejemplares registrados', style: const TextStyle(color: Color(0xFFD5E2F0), fontSize: 11, fontWeight: FontWeight.w600)),
-                ],
-              )),
-              Icon(Icons.arrow_forward_ios_rounded, color: color, size: 23),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
-      const _Label('CATEGORÍAS DE PALOMAS',null,Colors.white),
-      const SizedBox(height:12),
-      _categoryButton(context,'HEMBRAS','Hembra',const Color(0xFFE85D9E),Icons.female),
-      _categoryButton(context,'MACHOS','Macho',blue,Icons.male),
-      _categoryButton(context,'PICHONES','Pichón',const Color(0xFFB8860B),Icons.child_care),
-      const SizedBox(height:10),
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('CREAR NUEVA PAREJA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
       const SizedBox(height:24),const _Label('PAREJAS REGISTRADAS',null,Colors.white),
       if(pairs.isEmpty)const _Empty('Todavía no hay parejas registradas.'),
