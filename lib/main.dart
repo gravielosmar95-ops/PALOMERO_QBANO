@@ -136,6 +136,57 @@ class PalomeroApp extends StatelessWidget {
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: blue),
       appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0),
+      // Acabado 3D global: relieve, borde luminoso y sombra en los botones.
+      filledButtonTheme: FilledButtonThemeData(
+        style: ButtonStyle(
+          padding: const MaterialStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 20, vertical: 15)),
+          elevation: const MaterialStatePropertyAll<double>(7),
+          shadowColor: MaterialStatePropertyAll<Color>(blue.withOpacity(.55)),
+          backgroundColor: MaterialStateProperty.resolveWith((states) =>
+            states.contains(MaterialState.disabled) ? const Color(0xFF526174) : blue),
+          foregroundColor: const MaterialStatePropertyAll<Color>(Colors.white),
+          side: MaterialStatePropertyAll<BorderSide>(BorderSide(color: Colors.white.withOpacity(.22), width: 1)),
+          shape: MaterialStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          animationDuration: const Duration(milliseconds: 140),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ButtonStyle(
+          padding: const MaterialStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 20, vertical: 15)),
+          elevation: const MaterialStatePropertyAll<double>(7),
+          shadowColor: MaterialStatePropertyAll<Color>(blue.withOpacity(.55)),
+          backgroundColor: MaterialStatePropertyAll<Color>(navy),
+          foregroundColor: const MaterialStatePropertyAll<Color>(Colors.white),
+          side: MaterialStatePropertyAll<BorderSide>(BorderSide(color: blue.withOpacity(.8), width: 1.2)),
+          shape: MaterialStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          animationDuration: const Duration(milliseconds: 140),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          padding: const MaterialStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 18, vertical: 13)),
+          elevation: const MaterialStatePropertyAll<double>(3),
+          shadowColor: MaterialStatePropertyAll<Color>(blue.withOpacity(.25)),
+          foregroundColor: const MaterialStatePropertyAll<Color>(blue),
+          side: MaterialStatePropertyAll<BorderSide>(BorderSide(color: blue.withOpacity(.75), width: 1.2)),
+          shape: MaterialStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          animationDuration: const Duration(milliseconds: 140),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: const MaterialStatePropertyAll<Color>(blue),
+          shape: MaterialStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          animationDuration: const Duration(milliseconds: 140),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: blue,
+        foregroundColor: Colors.white,
+        elevation: 9,
+        highlightElevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17), side: BorderSide(color: Colors.white.withOpacity(.25), width: 1)),
+      ),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.24), elevation: 10,
         labelTextStyle: MaterialStateProperty.resolveWith((states)=>TextStyle(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0),fontSize:10,fontWeight:FontWeight.w700)),
         iconTheme: MaterialStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0)))),
