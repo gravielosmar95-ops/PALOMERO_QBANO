@@ -453,7 +453,7 @@ class _AppShellState extends State<AppShell> {
     if (raw != null) { try { data = Map<String,dynamic>.from(jsonDecode(raw)); } catch (_) {} }
     data.putIfAbsent('birds', () => []); data.putIfAbsent('pairs', () => []); data.putIfAbsent('captures', () => []); data.putIfAbsent('reminders', () => []); data.putIfAbsent('logo',()=>null); data.putIfAbsent('configured',()=>false);
     await _refreshReminderAlarms();
-    _promoteChicks();
+    await _promoteChicks();
     if (mounted) { setState(() => ready = true); WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted && data['configured']!=true) _firstSetup(); }); }
   }
   Future<void> _refreshReminderAlarms() async {
@@ -476,7 +476,22 @@ class _AppShellState extends State<AppShell> {
     }
     if (changed) await save();
   }
-  void _promoteChicks(){ final now=DateTime.now(); for(final b in (data['birds'] as List)){ if(b['sex']=='Pichón' && b['birth']!=null){ final d=DateTime.tryParse(b['birth'].toString()); if(d!=null && now.difference(d).inDays>=183){ b['sex']='Por definir'; b['needsSex']=true; } } } }
+  Future<void> _promoteChicks() async {
+    final now = DateTime.now();
+    var changed = false;
+    for (final bird in (data['birds'] as List)) {
+      if (bird is! Map || bird['sex'] != 'Pichón') continue;
+      final birth = DateTime.tryParse((bird['birth'] ?? '').toString());
+      if (birth == null) continue;
+      final ninthMonth = DateTime(birth.year, birth.month + 9, birth.day);
+      if (!now.isBefore(ninthMonth)) {
+        bird['sex'] = 'Macho';
+        bird.remove('needsSex');
+        changed = true;
+      }
+    }
+    if (changed) await save();
+  }
   Future<void> _firstSetup() async {
     final name=TextEditingController(text:(data['loft']??'').toString());
     String? logo;
