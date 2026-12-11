@@ -674,7 +674,7 @@ class _BirdsPageState extends State<BirdsPage>{
         const SizedBox(height:17),_Label('PICHONES',chicks.length,const Color(0xFFFFD54F)),
         if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),...chicks.map(card),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
-      ]):PairsPage(pairs:widget.pairs,birds:widget.birds,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
+      ]):PairsPage(pairs:widget.pairs,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
     ]);
   }
 }
@@ -723,11 +723,27 @@ class BirdDetail extends StatelessWidget {
 }
 
 class PairsPage extends StatelessWidget {
-  final List<Map<String,dynamic>> pairs,birds;final VoidCallback onAdd;final ValueChanged<String> onDelete;
+  final List<Map<String,dynamic>> pairs,birds,captures;
+  final VoidCallback onAdd,onSave;
+  final ValueChanged<String> onDelete,onAddCapture;
+  final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
   final Future<void> Function(Map<String,dynamic>) onAddChick;
-  const PairsPage({super.key,required this.pairs,required this.birds,required this.onAdd,required this.onAddChick,required this.onDelete});
+  const PairsPage({super.key,required this.pairs,required this.birds,required this.captures,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddChick,required this.onDelete});
   Map<String,dynamic>? find(String? id){for(final b in birds){if(b['id']==id)return b;}return null;}
+  Widget _categoryButton(BuildContext context,String label,String sex,Color color,IconData icon) {
+    final count=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).length;
+    return SizedBox(width:double.infinity,child:Padding(padding:const EdgeInsets.only(bottom:10),child:FilledButton.icon(
+      onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))),
+      icon:Icon(icon),label:Text('$label  ·  $count'),style:FilledButton.styleFrom(backgroundColor:color,padding:const EdgeInsets.all(15),alignment:Alignment.centerLeft)
+    )));
+  }
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,24),children:[
+      const _Label('CATEGORÍAS DE PALOMAS',null,Colors.white),
+      const SizedBox(height:12),
+      _categoryButton(context,'HEMBRAS','Hembra',const Color(0xFFE85D9E),Icons.female),
+      _categoryButton(context,'MACHOS','Macho',blue,Icons.male),
+      _categoryButton(context,'PICHONES','Pichón',const Color(0xFFB8860B),Icons.child_care),
+      const SizedBox(height:10),
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add),label:const Text('CREAR NUEVA PAREJA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
       const SizedBox(height:24),const _Label('PAREJAS REGISTRADAS',null,Colors.white),
       if(pairs.isEmpty)const _Empty('Todavía no hay parejas registradas.'),
@@ -759,6 +775,28 @@ class PairsPage extends StatelessWidget {
         Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>onDelete(p['id']),child:const Text('ELIMINAR',style:TextStyle(color:red))))
       ])));})
   ]);
+}
+
+class BirdCategoryPage extends StatelessWidget {
+  final String title,sex;
+  final List<Map<String,dynamic>> birds,captures;
+  final VoidCallback onSave;
+  final ValueChanged<String> onAddCapture;
+  final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
+  const BirdCategoryPage({super.key,required this.title,required this.sex,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
+  @override Widget build(BuildContext context) {
+    final selected=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).toList()
+      ..sort((a,b)=>(a['name']??'').toString().toLowerCase().compareTo((b['name']??'').toString().toLowerCase()));
+    final color=sex=='Hembra'?const Color(0xFFFF69B4):sex=='Macho'?blue:const Color(0xFFFFD54F);
+    return Scaffold(backgroundColor:bg,body:Column(children:[
+      TopHeader(title:title,subtitle:'Ejemplares registrados en esta categoría'),
+      Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
+        _Label(title,selected.length,color),
+        if(selected.isEmpty)_Empty('Todavía no hay ejemplares en esta categoría.'),
+        ...selected.map((bird)=>_BirdCard(bird:bird,birds:birds,captures:captures,onSave:onSave,onEdit:onEdit,onEditCapture:onEditCapture,onAddCapture:onAddCapture))
+      ]))
+    ]));
+  }
 }
 
 class CapturesPage extends StatelessWidget {
