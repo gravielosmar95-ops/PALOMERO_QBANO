@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:archive/archive.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
