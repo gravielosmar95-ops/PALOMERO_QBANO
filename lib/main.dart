@@ -495,7 +495,7 @@ class AppShell extends StatefulWidget {
 }
 class _AppShellState extends State<AppShell> {
   int tab = 0;
-  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'reminders': [], 'loft': 'Mi palomar', 'logo': null, 'configured': false};
+  Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'reminders': [], 'loft': 'TEAM CERRAO', 'logo': null, 'configured': false};
   bool ready = false;
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
@@ -551,7 +551,7 @@ class _AppShellState extends State<AppShell> {
       const SizedBox(height:12),TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del palomar')),
       const SizedBox(height:12),OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null)setDialog(()=>logo=saved);}},icon:const Icon(Icons.image),label:Text(logo==null?'SUBIR LOGO':'LOGO SELECCIONADO'))
     ]),actions:[FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('GUARDAR Y CONTINUAR'))])));
-    if(ok==true){data['loft']=name.text.trim().isEmpty?'Mi palomar':name.text.trim();data['logo']=logo;data['configured']=true;await save();}
+    if(ok==true){data['loft']=name.text.trim().isEmpty?'TEAM CERRAO':name.text.trim();data['logo']=logo;data['configured']=true;await save();}
   }
   List<Map<String,dynamic>> get birds => (data['birds'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get pairs => (data['pairs'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -605,13 +605,14 @@ class _AppShellState extends State<AppShell> {
   }
   @override Widget build(BuildContext context) {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+    final loftName=(data['loft']??'TEAM CERRAO').toString();
     final pages=[
-      HomePage(loftName:data['loft']??'Mi palomar',logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
-      BirdsPage(birds:birds,captures:captures,pairs:pairs,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id),onAddPair:addPair,onAddChick:addChickFromPair,onDeletePair:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
-      CapturesPage(captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
-      StatsPage(birds:birds,captures:captures),
-      HealthPage(reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
-      MorePage(data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();},onExport:()=>_exportPalomeroBackup(context,data)),
+      HomePage(loftName:loftName,logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
+      BirdsPage(loftName:loftName,birds:birds,captures:captures,pairs:pairs,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id),onAddPair:addPair,onAddChick:addChickFromPair,onDeletePair:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
+      CapturesPage(loftName:loftName,captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
+      StatsPage(loftName:loftName,birds:birds,captures:captures),
+      HealthPage(loftName:loftName,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
+      MorePage(loftName:loftName,data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();},onExport:()=>_exportPalomeroBackup(context,data)),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:navy,indicatorColor:blue.withOpacity(.24),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
@@ -626,12 +627,13 @@ class _AppShellState extends State<AppShell> {
 }
 
 class TopHeader extends StatelessWidget {
-  final String title, subtitle;
-  const TopHeader({super.key,required this.title,required this.subtitle});
+  final String title, subtitle, loftName;
+  const TopHeader({super.key,required this.title,required this.subtitle,this.loftName='TEAM CERRAO'});
   @override Widget build(BuildContext context)=>Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(22,18,22,19),decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF08172B),Color(0xFF12365C)]),border:Border(bottom:BorderSide(color:blue,width:1.2)),boxShadow:[BoxShadow(color:Color(0x332585F5),blurRadius:16,offset:Offset(0,5))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13,letterSpacing:.4)),
-      const SizedBox(height:9),Text(title,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w800)),
+      const SizedBox(height:5),Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFF65AEFF),fontSize:15,fontWeight:FontWeight.w900,letterSpacing:1.1)),
+      const SizedBox(height:8),Text(title,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w800)),
       const SizedBox(height:3),Text(subtitle,style:const TextStyle(color:Color(0xFFD5E2F0),fontSize:12)),
     ]));
 }
@@ -687,12 +689,13 @@ class HomePage extends StatelessWidget {
 }
 
 class BirdsPage extends StatefulWidget {
+  final String loftName;
   final List<Map<String,dynamic>> birds,captures,pairs;
   final VoidCallback onAdd,onSave,onAddPair;
   final ValueChanged<String> onAddCapture,onDeletePair;
   final Future<void> Function(Map<String,dynamic>) onAddChick;
   final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdsPage({super.key,required this.birds,required this.captures,required this.pairs,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddPair,required this.onAddChick,required this.onDeletePair});
+  const BirdsPage({super.key,this.loftName='TEAM CERRAO',required this.birds,required this.captures,required this.pairs,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddPair,required this.onAddChick,required this.onDeletePair});
   @override State<BirdsPage> createState()=>_BirdsPageState();
 }
 class _BirdsPageState extends State<BirdsPage>{
@@ -715,7 +718,7 @@ class _BirdsPageState extends State<BirdsPage>{
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(title:label,sex:sex,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture))),
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdCategoryPage(loftName:widget.loftName,title:label,sex:sex,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture))),
           child: Ink(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -746,7 +749,7 @@ class _BirdsPageState extends State<BirdsPage>{
     final females=filtered.where((b)=>b['sex']=='Hembra').toList(),males=filtered.where((b)=>b['sex']=='Macho').toList(),chicks=filtered.where((b)=>b['sex']=='Pichón'||b['sex']=='Por definir').toList();
     Widget card(Map<String,dynamic> b)=>_BirdCard(bird:b,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture);
     return Column(children:[
-      const TopHeader(title:'Palomas',subtitle:'Ejemplares, reproducción y pedigrí'),
+      TopHeader(loftName:widget.loftName,title:'Palomas',subtitle:'Ejemplares, reproducción y pedigrí'),
       Padding(padding:const EdgeInsets.fromLTRB(14,12,14,8),child:Row(children:[
         _sectionButton('EJEMPLARES',Icons.flutter_dash,0),
         _sectionButton('PAREJAS',Icons.favorite,1),
@@ -852,18 +855,18 @@ class PairsPage extends StatelessWidget {
 }
 
 class BirdCategoryPage extends StatelessWidget {
-  final String title,sex;
+  final String title,sex,loftName;
   final List<Map<String,dynamic>> birds,captures;
   final VoidCallback onSave;
   final ValueChanged<String> onAddCapture;
   final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdCategoryPage({super.key,required this.title,required this.sex,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
+  const BirdCategoryPage({super.key,this.loftName='TEAM CERRAO',required this.title,required this.sex,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override Widget build(BuildContext context) {
     final selected=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).toList()
       ..sort((a,b)=>(a['name']??'').toString().toLowerCase().compareTo((b['name']??'').toString().toLowerCase()));
     final color=sex=='Hembra'?const Color(0xFFFF69B4):sex=='Macho'?blue:const Color(0xFFFFD54F);
     return Scaffold(backgroundColor:bg,body:Column(children:[
-      TopHeader(title:title,subtitle:'Ejemplares registrados en esta categoría'),
+      TopHeader(loftName:loftName,title:title,subtitle:'Ejemplares registrados en esta categoría'),
       Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
         _Label(title,selected.length,color),
         if(selected.isEmpty)_Empty('Todavía no hay ejemplares en esta categoría.'),
@@ -874,13 +877,14 @@ class BirdCategoryPage extends StatelessWidget {
 }
 
 class CapturesPage extends StatelessWidget {
+  final String loftName;
   final List<Map<String,dynamic>> captures,birds;final VoidCallback onAdd;final Future<bool> Function(Map<String,dynamic>) onEdit;
-  const CapturesPage({super.key,required this.captures,required this.birds,required this.onAdd,required this.onEdit});
+  const CapturesPage({super.key,this.loftName='TEAM CERRAO',required this.captures,required this.birds,required this.onAdd,required this.onEdit});
   String name(String? id){for(final b in birds){if(b['id']==id)return b['name']??'—';}return '—';}
   @override Widget build(BuildContext context){
     final y=DateTime.now().year.toString();final count=captures.where((c)=>(c['date']??'').toString().startsWith(y)).length;
     final ordered=[...captures]..sort((a,b)=>(b['date']??'').toString().compareTo((a['date']??'').toString()));
-    return Column(children:[const TopHeader(title:'Capturas',subtitle:'Registro fotográfico vinculado al ejemplar'),
+    return Column(children:[TopHeader(loftName:loftName,title:'Capturas',subtitle:'Registro fotográfico vinculado al ejemplar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('CAPTURAS DEL AÑO',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),const SizedBox(height:5),const Text('RESUMEN ANUAL',style:TextStyle(color:muted,fontSize:12)),Text('$count',style:const TextStyle(color:blue,fontSize:30,fontWeight:FontWeight.w900))
@@ -906,13 +910,14 @@ class _CaptureCard extends StatelessWidget {
 }
 
 class StatsPage extends StatelessWidget {
+  final String loftName;
   final List<Map<String,dynamic>> birds,captures;
-  const StatsPage({super.key,required this.birds,required this.captures});
+  const StatsPage({super.key,this.loftName='TEAM CERRAO',required this.birds,required this.captures});
   @override Widget build(BuildContext context){
     final y=DateTime.now().year.toString();final annual=captures.where((c)=>(c['date']??'').toString().startsWith(y)).length;
     final males=birds.where((b)=>b['sex']=='Macho').length,females=birds.where((b)=>b['sex']=='Hembra').length;
     return Scaffold(backgroundColor:bg,body:Column(children:[
-      const TopHeader(title:'Estadísticas',subtitle:'Consulta la evolución de tu palomar'),
+      TopHeader(loftName:loftName,title:'Estadísticas',subtitle:'Consulta la evolución de tu palomar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
         const Text('RESUMEN ANUAL',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
         const SizedBox(height:14),GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.55,children:[
@@ -930,12 +935,13 @@ class _StatBox extends StatelessWidget {
 }
 
 class MorePage extends StatelessWidget {
+  final String loftName;
   final Map<String,dynamic> data;final VoidCallback onStats;final ValueChanged<String> onName;final VoidCallback onExport;
-  const MorePage({super.key,required this.data,required this.onStats,required this.onName,required this.onExport});
+  const MorePage({super.key,this.loftName='TEAM CERRAO',required this.data,required this.onStats,required this.onName,required this.onExport});
   @override Widget build(BuildContext context)=>Column(children:[
-    const TopHeader(title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
+    TopHeader(loftName:loftName,title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null){data['logo']=saved;onName(data['loft']??'Mi palomar');}}}),
+      _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null){data['logo']=saved;onName(data['loft']??'TEAM CERRAO');}}}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
       _SettingTile(icon:Icons.folder_zip_outlined,title:'Exportar todo (fotos, vídeos y datos)',onTap:onExport),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
@@ -1277,12 +1283,13 @@ class _Label extends StatelessWidget {
 class _Empty extends StatelessWidget {final String text;const _Empty(this.text);@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(vertical:18),child:Text(text,style:const TextStyle(color:muted,fontSize:12)));}
 class _InfoBox extends StatelessWidget {final Map<String,dynamic> rows;const _InfoBox({required this.rows});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:rows.entries.map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[Expanded(child:Text(e.key,style:const TextStyle(color:muted,fontSize:12))),Text('${e.value}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))]))).toList()));}
 class HealthPage extends StatelessWidget {
+  final String loftName;
   final List<Map<String,dynamic>> reminders;final VoidCallback onAdd;
   final Future<void> Function(Map<String,dynamic>) onEdit,onDelete;
-  const HealthPage({super.key,required this.reminders,required this.onAdd,required this.onEdit,required this.onDelete});
+  const HealthPage({super.key,this.loftName='TEAM CERRAO',required this.reminders,required this.onAdd,required this.onEdit,required this.onDelete});
   @override Widget build(BuildContext context){
     final ordered=[...reminders]..sort((a,b)=>('${a['date']} ${a['time']??'09:00'}').compareTo('${b['date']} ${b['time']??'09:00'}'));
-    return Column(children:[const TopHeader(title:'Salud',subtitle:'Almanaque, tratamientos y cuidados del palomar'),
+    return Column(children:[TopHeader(loftName:loftName,title:'Salud',subtitle:'Almanaque, tratamientos y cuidados del palomar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
         Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),child:const Row(children:[Icon(Icons.calendar_month,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('ALMANAQUE DEL PALOMAR',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('Vacunas, tratamientos, limpieza y eventos.',style:TextStyle(color:Color(0xFFD5E2F0),fontSize:11))]))])),
         const SizedBox(height:16),FilledButton.icon(onPressed:onAdd,icon:const Icon(Icons.add_alarm),label:const Text('AÑADIR EVENTO Y ALARMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))),
