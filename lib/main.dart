@@ -663,6 +663,8 @@ class HomePage extends StatelessWidget {
         const SizedBox(height:10),
         const Center(child:Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:18,letterSpacing:2.2))),
         const SizedBox(height:4),
+        Center(child:Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFF65AEFF),fontWeight:FontWeight.w900,fontSize:16,letterSpacing:1.2))),
+        const SizedBox(height:4),
         const Center(child:Text('CENTRO DE CONTROL DEL PALOMAR',style:TextStyle(color:Color(0xFF8FB9E8),fontSize:9,fontWeight:FontWeight.w700,letterSpacing:1.5))),
         const SizedBox(height:22),
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
