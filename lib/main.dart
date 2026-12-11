@@ -643,20 +643,28 @@ class ReminderForm extends StatefulWidget {
   @override State<ReminderForm> createState()=>_ReminderFormState();
 }
 class _ReminderFormState extends State<ReminderForm>{
-  late final TextEditingController title,date,time,note;
+  late final TextEditingController title,date,hour,minute,note;
   String kind='Salud';
+  String period='AM';
   bool alarm=true;
   @override void initState(){
     super.initState();
     final r=widget.initialReminder;
     title=TextEditingController(text:r==null?'':r['title']?.toString()??'');
     date=TextEditingController(text:r==null?DateTime.now().toIso8601String().substring(0,10):r['date']?.toString()??'');
-    time=TextEditingController(text:r==null?'09:00':r['time']?.toString()??'09:00');
+    final saved=(r==null?'09:00':r['time']?.toString()??'09:00').split(':');
+    var h=int.tryParse(saved.isNotEmpty?saved[0]:'09')??9;
+    final m=saved.length>1?saved[1]:'00';
+    period=h>=12?'PM':'AM';
+    h=h%12;
+    if(h==0) h=12;
+    hour=TextEditingController(text:h.toString().padLeft(2,'0'));
+    minute=TextEditingController(text:m.padLeft(2,'0'));
     note=TextEditingController(text:r==null?'':r['note']?.toString()??'');
     kind=r==null?'Salud':r['kind']?.toString()??'Salud';
     alarm=r==null?true:r['alarm']!=false;
   }
-  @override void dispose(){title.dispose();date.dispose();time.dispose();note.dispose();super.dispose();}
+  @override void dispose(){title.dispose();date.dispose();hour.dispose();minute.dispose();note.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>AlertDialog(
     title:Text(widget.initialReminder==null?'Nuevo evento del almanaque':'Editar evento'),
     content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -666,7 +674,15 @@ class _ReminderFormState extends State<ReminderForm>{
       const SizedBox(height:8),
       TextField(controller:date,decoration:const InputDecoration(labelText:'Fecha (AAAA-MM-DD)')),
       const SizedBox(height:8),
-      TextField(controller:time,decoration:const InputDecoration(labelText:'Hora (HH:MM)'),keyboardType:TextInputType.datetime),
+      const Align(alignment:Alignment.centerLeft,child:Text('Hora de la alarma')),
+      const SizedBox(height:4),
+      Row(children:[
+        Expanded(child:TextField(controller:hour,decoration:const InputDecoration(labelText:'Hora',hintText:'01-12'),keyboardType:TextInputType.number,maxLength:2)),
+        const SizedBox(width:8),
+        Expanded(child:TextField(controller:minute,decoration:const InputDecoration(labelText:'Minutos',hintText:'00-59'),keyboardType:TextInputType.number,maxLength:2)),
+        const SizedBox(width:8),
+        Expanded(child:DropdownButtonFormField<String>(value:period,decoration:const InputDecoration(labelText:'AM / PM'),items:const [DropdownMenuItem(value:'AM',child:Text('AM')),DropdownMenuItem(value:'PM',child:Text('PM'))],onChanged:(v)=>setState(()=>period=v??'AM'))),
+      ]),
       const SizedBox(height:8),
       TextField(controller:note,decoration:const InputDecoration(labelText:'Nota (opcional)')),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Activar alarma'),subtitle:const Text('La aplicación solicitará permiso al teléfono.'),value:alarm,onChanged:(v)=>setState(()=>alarm=v))
@@ -675,17 +691,20 @@ class _ReminderFormState extends State<ReminderForm>{
       TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),
       FilledButton(onPressed:(){
         final parsed=DateTime.tryParse(date.text.trim());
-        final validTime=RegExp(r'^([01]?[0-9]|2[0-3]):[0-5][0-9]$').hasMatch(time.text.trim());
-        if(title.text.trim().isEmpty||parsed==null||!validTime){
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Revisa el título, la fecha y la hora.')));
+        final h=int.tryParse(hour.text.trim()), m=int.tryParse(minute.text.trim());
+        if(title.text.trim().isEmpty||parsed==null||h==null||h<1||h>12||m==null||m<0||m>59){
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Revisa el título, la fecha y la hora. Usa hora 1-12, minutos 00-59 y AM o PM.')));
           return;
         }
+        var hour24=h%12;
+        if(period=='PM') hour24+=12;
+        final time24='${hour24.toString().padLeft(2,'0')}:${m.toString().padLeft(2,'0')}';
         final r=widget.initialReminder;
         Navigator.pop(context,{
           ...?r,
           'id':r==null?DateTime.now().microsecondsSinceEpoch.toString():r['id'],
           'title':title.text.trim(),'kind':kind,'date':date.text.trim(),
-          'time':time.text.trim(),'note':note.text.trim(),'alarm':alarm
+          'time':time24,'note':note.text.trim(),'alarm':alarm
         });
       },child:const Text('GUARDAR'))
     ]);
