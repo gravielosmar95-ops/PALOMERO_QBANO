@@ -651,11 +651,11 @@ class _BirdsPageState extends State<BirdsPage>{
       ])),
       Expanded(child:section==0?ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
         TextField(onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Buscar por nombre o anillo')),
-        const SizedBox(height:20),_Label('HEMBRAS',females.length,red),
+        const SizedBox(height:20),_Label('HEMBRAS',females.length,const Color(0xFFFF69B4)),
         if(females.isEmpty)const _Empty('No hay hembras registradas.'),...females.map(card),
         const SizedBox(height:17),_Label('MACHOS',males.length,blue),
         if(males.isEmpty)const _Empty('No hay machos registrados.'),...males.map(card),
-        const SizedBox(height:17),_Label('PICHONES',chicks.length,red),
+        const SizedBox(height:17),_Label('PICHONES',chicks.length,const Color(0xFFFFD54F)),
         if(chicks.isEmpty)const _Empty('No hay pichones registrados.'),...chicks.map(card),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15))))
       ]):PairsPage(pairs:widget.pairs,birds:widget.birds,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
