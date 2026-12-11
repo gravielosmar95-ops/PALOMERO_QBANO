@@ -140,7 +140,7 @@ class PalomeroApp extends StatelessWidget {
         iconTheme: MaterialStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0)))),
       inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
-    home: const AppShell(),
+    home: const ActivationGate(),
   );
 }
 
@@ -214,6 +214,226 @@ Future<void> _exportPalomeroBackup(BuildContext context, Map<String,dynamic> dat
       Navigator.of(context,rootNavigator:true).pop();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('No se pudo exportar la copia: $e')));
     }
+  }
+}
+
+
+const List<int> _activationSalt = <int>[
+  0x0c, 0x02, 0xba, 0xff, 0x81, 0x07, 0x05, 0x22,
+  0xbc, 0xa1, 0x25, 0x4e, 0x6e, 0xef, 0x8e, 0x9a,
+];
+const List<int> _activationVerifier = <int>[
+  0xe6, 0xdc, 0xa7, 0xc4, 0x4e, 0x0a, 0x52, 0xd9,
+  0x88, 0x65, 0xdd, 0x37, 0x9e, 0x3f, 0x13, 0xe2,
+  0xad, 0x61, 0x82, 0xec, 0x52, 0xde, 0x3a, 0x28,
+  0x03, 0xf7, 0x94, 0xa0, 0xd5, 0x9b, 0x37, 0x0a,
+];
+const int _activationRounds = 120000;
+
+Future<List<int>> _deriveActivationVerifier(String password) async {
+  final hmac = Hmac(sha256, utf8.encode(password));
+  var u = hmac.convert(<int>[..._activationSalt, 0, 0, 0, 1]).bytes;
+  final result = List<int>.from(u);
+  for (var round = 1; round < _activationRounds; round++) {
+    u = hmac.convert(u).bytes;
+    for (var i = 0; i < result.length; i++) {
+      result[i] ^= u[i];
+    }
+    if (round % 4000 == 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+  return result;
+}
+
+bool _activationMatches(List<int> candidate) {
+  if (candidate.length != _activationVerifier.length) return false;
+  var difference = 0;
+  for (var i = 0; i < candidate.length; i++) {
+    difference |= candidate[i] ^ _activationVerifier[i];
+  }
+  return difference == 0;
+}
+
+class ActivationGate extends StatefulWidget {
+  const ActivationGate({super.key});
+
+  @override
+  State<ActivationGate> createState() => _ActivationGateState();
+}
+
+class _ActivationGateState extends State<ActivationGate> {
+  final TextEditingController _password = TextEditingController();
+  bool _checking = true;
+  bool _busy = false;
+  bool _obscure = true;
+  bool _activated = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadActivation();
+  }
+
+  Future<void> _loadActivation() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _activated = prefs.getBool('palomero_qbano_activated_local_v1') == true;
+      _checking = false;
+    });
+  }
+
+  Future<void> _activate() async {
+    if (_busy) return;
+    final value = _password.text;
+    if (value.isEmpty) {
+      setState(() => _error = 'Escribe la contraseña para continuar.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final candidate = await _deriveActivationVerifier(value);
+      if (_activationMatches(candidate)) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('palomero_qbano_activated_local_v1', true);
+        if (!mounted) return;
+        setState(() {
+          _activated = true;
+          _busy = false;
+          _password.clear();
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'La contraseña no es correcta. Inténtalo de nuevo.';
+          _password.clear();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'No se pudo verificar la contraseña. Inténtalo nuevamente.';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        backgroundColor: bg,
+        body: Center(child: CircularProgressIndicator(color: blue)),
+      );
+    }
+    if (_activated) return const AppShell();
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: navy,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: line),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black38, blurRadius: 24, offset: Offset(0, 10)),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 82,
+                      height: 82,
+                      decoration: BoxDecoration(
+                        color: blue.withOpacity(.16),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: blue.withOpacity(.55)),
+                      ),
+                      child: const Icon(Icons.lock_outline, color: Color(0xFF65AEFF), size: 42),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'PALOMERO QBANO',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'ACTIVACIÓN DE LA APLICACIÓN',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF65AEFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Introduce tu contraseña maestra para activar PALOMERO QBANO en este teléfono. Solo tendrás que hacerlo una vez.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFD5E2F0), height: 1.45, fontSize: 13),
+                    ),
+                    const SizedBox(height: 22),
+                    TextField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _activate(),
+                      style: const TextStyle(color: navy, fontWeight: FontWeight.w600),
+                      decoration: InputDecoration(
+                        labelText: 'Contraseña maestra',
+                        prefixIcon: const Icon(Icons.key),
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                        ),
+                        errorText: _error,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : _activate,
+                        icon: _busy
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.lock_open),
+                        label: Text(_busy ? 'VERIFICANDO...' : 'ACTIVAR APLICACIÓN'),
+                        style: FilledButton.styleFrom(backgroundColor: blue, padding: const EdgeInsets.symmetric(vertical: 16)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'La activación se guarda localmente en este dispositivo y funciona sin internet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: muted, fontSize: 11, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
