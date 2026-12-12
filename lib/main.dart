@@ -12,13 +12,13 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-const navy = Color(0xFF08172B);
-const blue = Color(0xFF2585F5);
-const red = Color(0xFFE33449);
-const bg = Color(0xFF071426);
-const muted = Color(0xFF71839B);
-const panel = Color(0xFF122640);
-const line = Color(0xFF24466B);
+const navy = Color(0xFF080808);
+const blue = Color(0xFFB65CFF);
+const red = Color(0xFFFFD400);
+const bg = Color(0xFF050505);
+const muted = Color(0xFFB9A9C5);
+const panel = Color(0xFF1B1420);
+const line = Color(0xFF684080);
 final alarmPlugin = FlutterLocalNotificationsPlugin();
 Future<void> _initAlarms() async {
   tzdata.initializeTimeZones();
@@ -156,7 +156,7 @@ class PalomeroApp extends StatelessWidget {
           elevation: const MaterialStatePropertyAll<double>(7),
           shadowColor: MaterialStatePropertyAll<Color>(blue.withOpacity(.55)),
           backgroundColor: MaterialStateProperty.resolveWith((states) =>
-            states.contains(MaterialState.disabled) ? const Color(0xFF526174) : blue),
+            states.contains(MaterialState.disabled) ? const Color(0xFF51465A) : blue),
           foregroundColor: const MaterialStatePropertyAll<Color>(Colors.white),
           side: MaterialStatePropertyAll<BorderSide>(BorderSide(color: Colors.white.withOpacity(.22), width: 1)),
           shape: MaterialStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
@@ -201,8 +201,8 @@ class PalomeroApp extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17), side: BorderSide(color: Colors.white.withOpacity(.25), width: 1)),
       ),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: navy, indicatorColor: blue.withOpacity(.24), elevation: 10,
-        labelTextStyle: MaterialStateProperty.resolveWith((states)=>TextStyle(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0),fontSize:10,fontWeight:FontWeight.w700)),
-        iconTheme: MaterialStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(MaterialState.selected)?const Color(0xFF65AEFF):const Color(0xFFD5E2F0)))),
+        labelTextStyle: MaterialStateProperty.resolveWith((states)=>TextStyle(color:states.contains(MaterialState.selected)?const Color(0xFFD39BFF):const Color(0xFFE9DFF0),fontSize:10,fontWeight:FontWeight.w700)),
+        iconTheme: MaterialStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(MaterialState.selected)?const Color(0xFFD39BFF):const Color(0xFFE9DFF0)))),
       inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
     home: const ActivationGate(),
@@ -434,7 +434,7 @@ class _ActivationGateState extends State<ActivationGate> {
                         shape: BoxShape.circle,
                         border: Border.all(color: blue.withOpacity(.55)),
                       ),
-                      child: const Icon(Icons.lock_outline, color: Color(0xFF65AEFF), size: 42),
+                      child: const Icon(Icons.lock_outline, color: Color(0xFFD39BFF), size: 42),
                     ),
                     const SizedBox(height: 20),
                     const Text(
@@ -446,13 +446,13 @@ class _ActivationGateState extends State<ActivationGate> {
                     const Text(
                       'ACTIVACIÓN DE LA APLICACIÓN',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF65AEFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
+                      style: TextStyle(color: Color(0xFFD39BFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
                     ),
                     const SizedBox(height: 12),
                     const Text(
                       'Introduce tu contraseña maestra para activar PALOMERO QBANO en este teléfono. Solo tendrás que hacerlo una vez.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFFD5E2F0), height: 1.45, fontSize: 13),
+                      style: TextStyle(color: Color(0xFFE9DFF0), height: 1.45, fontSize: 13),
                     ),
                     const SizedBox(height: 22),
                     TextField(
@@ -508,6 +508,7 @@ class AppShell extends StatefulWidget {
 }
 class _AppShellState extends State<AppShell> {
   int tab = 0;
+  int birdSection = 0;
   Map<String,dynamic> data = {'birds': [], 'pairs': [], 'captures': [], 'reminders': [], 'loft': 'TEAM CERRAO', 'logo': null, 'configured': false};
   bool ready = false;
   @override void initState() { super.initState(); _load(); }
@@ -620,8 +621,8 @@ class _AppShellState extends State<AppShell> {
     if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     final loftName=(data['loft']??'TEAM CERRAO').toString();
     final pages=[
-      HomePage(loftName:loftName,logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder),
-      BirdsPage(loftName:loftName,birds:birds,captures:captures,pairs:pairs,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id),onAddPair:addPair,onAddChick:addChickFromPair,onDeletePair:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
+      HomePage(loftName:loftName,logoPath:data['logo'],captures:captures,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAddReminder:addReminder,onNavigate:(target){setState((){if(target==6){birdSection=1;tab=1;}else if(target==1){birdSection=0;tab=1;}else{tab=target;}});}),
+      BirdsPage(loftName:loftName,initialSection:birdSection,birds:birds,captures:captures,pairs:pairs,onAdd:addBird,onSave:save,onEdit:editBird,onEditCapture:editCapture,onAddCapture:(id)=>addCapture(forBirdId:id),onAddPair:addPair,onAddChick:addChickFromPair,onDeletePair:(id)async{data['pairs']=pairs.where((p)=>p['id']!=id).toList();await save();}),
       CapturesPage(loftName:loftName,captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(loftName:loftName,birds:birds,captures:captures),
       HealthPage(loftName:loftName,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
@@ -642,20 +643,21 @@ class _AppShellState extends State<AppShell> {
 class TopHeader extends StatelessWidget {
   final String title, subtitle, loftName;
   const TopHeader({super.key,required this.title,required this.subtitle,this.loftName='TEAM CERRAO'});
-  @override Widget build(BuildContext context)=>Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(22,18,22,19),decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF08172B),Color(0xFF12365C)]),border:Border(bottom:BorderSide(color:blue,width:1.2)),boxShadow:[BoxShadow(color:Color(0x332585F5),blurRadius:16,offset:Offset(0,5))]),
+  @override Widget build(BuildContext context)=>Container(width:double.infinity,padding:const EdgeInsets.fromLTRB(22,18,22,19),decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF08172B),Color(0xFF24142F)]),border:Border(bottom:BorderSide(color:blue,width:1.2)),boxShadow:[BoxShadow(color:Color(0x332585F5),blurRadius:16,offset:Offset(0,5))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13,letterSpacing:.4)),
-      const SizedBox(height:5),Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFF65AEFF),fontSize:15,fontWeight:FontWeight.w900,letterSpacing:1.1)),
+      const SizedBox(height:5),Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFFD39BFF),fontSize:15,fontWeight:FontWeight.w900,letterSpacing:1.1)),
       const SizedBox(height:8),Text(title,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w800)),
-      const SizedBox(height:3),Text(subtitle,style:const TextStyle(color:Color(0xFFD5E2F0),fontSize:12)),
+      const SizedBox(height:3),Text(subtitle,style:const TextStyle(color:Color(0xFFE9DFF0),fontSize:12)),
     ]));
 }
 class HomePage extends StatelessWidget {
   final String loftName;
   final String? logoPath;
+  final ValueChanged<int> onNavigate;
   final List<Map<String,dynamic>> captures,reminders;
   final VoidCallback onAddReminder;
-  const HomePage({super.key,required this.loftName,this.logoPath,required this.captures,required this.reminders,required this.onAddReminder});
+  const HomePage({super.key,required this.loftName,this.logoPath,required this.captures,required this.reminders,required this.onAddReminder,required this.onNavigate});
   @override Widget build(BuildContext context) {
     final hasLogo=logoPath!=null&&File(logoPath!).existsSync();
     final year=DateTime.now().year.toString();
@@ -667,7 +669,7 @@ class HomePage extends StatelessWidget {
       child:ListView(padding:const EdgeInsets.fromLTRB(18,20,18,24),children:[
         Center(child:Container(
           width:270,height:270,padding:const EdgeInsets.all(12),
-          decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF16395F),Color(0xFF08172B)]),borderRadius:BorderRadius.circular(32),
+          decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF26152F),Color(0xFF08172B)]),borderRadius:BorderRadius.circular(32),
             border:Border.all(color:blue,width:1.8),
             boxShadow:[BoxShadow(color:blue.withOpacity(.20),blurRadius:28,spreadRadius:1),BoxShadow(color:red.withOpacity(.10),blurRadius:18,offset:const Offset(0,8))]),
           child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23),border:Border.all(color:Colors.white24)),clipBehavior:Clip.antiAlias,
@@ -676,11 +678,11 @@ class HomePage extends StatelessWidget {
         const SizedBox(height:10),
         const Center(child:Text('PALOMERO QBANO',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:18,letterSpacing:2.2))),
         const SizedBox(height:4),
-        Center(child:Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFF65AEFF),fontWeight:FontWeight.w900,fontSize:16,letterSpacing:1.2))),
+        Center(child:Text(loftName.toUpperCase(),style:const TextStyle(color:Color(0xFFD39BFF),fontWeight:FontWeight.w900,fontSize:16,letterSpacing:1.2))),
         const SizedBox(height:4),
-        const Center(child:Text('CENTRO DE CONTROL DEL PALOMAR',style:TextStyle(color:Color(0xFF8FB9E8),fontSize:9,fontWeight:FontWeight.w700,letterSpacing:1.5))),
+        const Center(child:Text('CENTRO DE CONTROL DEL PALOMAR',style:TextStyle(color:Color(0xFFD9B5F2),fontSize:9,fontWeight:FontWeight.w700,letterSpacing:1.5))),
         const SizedBox(height:22),
-        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE8DDEA))),child:Row(children:[
           const Icon(Icons.camera_alt,color:blue,size:30),const SizedBox(width:14),
           const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('CAPTURAS DEL AÑO',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:12)),
@@ -688,8 +690,19 @@ class HomePage extends StatelessWidget {
           ])),
           Text('$annual',style:const TextStyle(color:blue,fontSize:30,fontWeight:FontWeight.w900))
         ])),
+        const SizedBox(height:18),
+        const Text('CENTRO DE CONTROL',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:13,letterSpacing:1.2)),
+        const SizedBox(height:10),
+        GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:2.35,children:[
+          _HomeShortcut(label:'PALOMAS',icon:Icons.flutter_dash,color:blue,onTap:()=>onNavigate(1)),
+          _HomeShortcut(label:'PAREJAS',icon:Icons.favorite,color:red,onTap:()=>onNavigate(6)),
+          _HomeShortcut(label:'CAPTURAS',icon:Icons.camera_alt,color:blue,onTap:()=>onNavigate(2)),
+          _HomeShortcut(label:'ESTADÍSTICAS',icon:Icons.bar_chart,color:red,onTap:()=>onNavigate(3)),
+          _HomeShortcut(label:'SALUD · ALMANAQUE',icon:Icons.calendar_month,color:blue,onTap:()=>onNavigate(4)),
+          _HomeShortcut(label:'CONFIGURACIÓN',icon:Icons.settings,color:red,onTap:()=>onNavigate(5)),
+        ]),
         const SizedBox(height:16),
-        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE8DDEA))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
             const Icon(Icons.event_note,color:red,size:25),const SizedBox(width:10),
             const Expanded(child:Text('RECORDATORIOS · PRÓXIMOS EVENTOS',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:12))),
@@ -703,25 +716,60 @@ class HomePage extends StatelessWidget {
   }
 }
 
+
+class _HomeShortcut extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _HomeShortcut({required this.label,required this.icon,required this.color,required this.onTap});
+  @override Widget build(BuildContext context)=>Material(
+    color:panel,
+    borderRadius:BorderRadius.circular(15),
+    child:InkWell(
+      onTap:onTap,
+      borderRadius:BorderRadius.circular(15),
+      child:Container(
+        padding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
+        decoration:BoxDecoration(
+          borderRadius:BorderRadius.circular(15),
+          gradient:LinearGradient(colors:[color.withOpacity(.24),panel]),
+          border:Border.all(color:color.withOpacity(.85),width:1.2),
+          boxShadow:[BoxShadow(color:color.withOpacity(.16),blurRadius:10,offset:const Offset(0,4))],
+        ),
+        child:Row(children:[
+          Icon(icon,color:color,size:22),
+          const SizedBox(width:8),
+          Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10),maxLines:2,overflow:TextOverflow.ellipsis)),
+          Icon(Icons.chevron_right,color:color,size:18),
+        ]),
+      ),
+    ),
+  );
+}
+
 class BirdsPage extends StatefulWidget {
   final String loftName;
+  final int initialSection;
   final List<Map<String,dynamic>> birds,captures,pairs;
   final VoidCallback onAdd,onSave,onAddPair;
   final ValueChanged<String> onAddCapture,onDeletePair;
   final Future<void> Function(Map<String,dynamic>) onAddChick;
   final Future<bool> Function(Map<String,dynamic>) onEdit,onEditCapture;
-  const BirdsPage({super.key,this.loftName='TEAM CERRAO',required this.birds,required this.captures,required this.pairs,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddPair,required this.onAddChick,required this.onDeletePair});
+  const BirdsPage({super.key,this.loftName='TEAM CERRAO',this.initialSection=0,required this.birds,required this.captures,required this.pairs,required this.onAdd,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture,required this.onAddPair,required this.onAddChick,required this.onDeletePair});
   @override State<BirdsPage> createState()=>_BirdsPageState();
 }
 class _BirdsPageState extends State<BirdsPage>{
   String query='';
   int section=0;
+  @override void initState(){super.initState();section=widget.initialSection;}
+  @override void didUpdateWidget(covariant BirdsPage oldWidget){super.didUpdateWidget(oldWidget);if(oldWidget.initialSection!=widget.initialSection)section=widget.initialSection;}
   Widget _sectionButton(String label,IconData icon,int index){
     final selected=section==index;
     return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:FilledButton.tonalIcon(
       onPressed:()=>setState(()=>section=index),icon:Icon(icon,size:18),
       label:Text(label,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),
-      style:FilledButton.styleFrom(backgroundColor:selected?blue.withOpacity(.25):panel,foregroundColor:selected?const Color(0xFF8FC3FF):const Color(0xFFD5E2F0),side:BorderSide(color:selected?blue:line),padding:const EdgeInsets.symmetric(vertical:13)),
+      style:FilledButton.styleFrom(backgroundColor:selected?blue.withOpacity(.25):panel,foregroundColor:selected?const Color(0xFFE2BEFF):const Color(0xFFE9DFF0),side:BorderSide(color:selected?blue:line),padding:const EdgeInsets.symmetric(vertical:13)),
     )));
   }
   Widget _categoryButton(BuildContext context,String label,String sex,Color color,IconData icon) {
@@ -738,7 +786,7 @@ class _BirdsPageState extends State<BirdsPage>{
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors:[color.withOpacity(.30),const Color(0xFF10243D)],begin:Alignment.centerLeft,end:Alignment.centerRight),
+              gradient: LinearGradient(colors:[color.withOpacity(.30),const Color(0xFF1B1420)],begin:Alignment.centerLeft,end:Alignment.centerRight),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: color, width: 1.6),
               boxShadow: [BoxShadow(color: color.withOpacity(.16), blurRadius: 12, spreadRadius: 1)],
@@ -750,7 +798,7 @@ class _BirdsPageState extends State<BirdsPage>{
               Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(label,style:TextStyle(color:color,fontSize:17,fontWeight:FontWeight.w900,letterSpacing:.8)),
                 const SizedBox(height:4),
-                Text('$count ejemplares registrados',style:const TextStyle(color:Color(0xFFD5E2F0),fontSize:11,fontWeight:FontWeight.w600)),
+                Text('$count ejemplares registrados',style:const TextStyle(color:Color(0xFFE9DFF0),fontSize:11,fontWeight:FontWeight.w600)),
               ])),
               Icon(Icons.arrow_forward_ios_rounded,color:color,size:23),
             ]),
@@ -774,9 +822,9 @@ class _BirdsPageState extends State<BirdsPage>{
         const SizedBox(height:18),
         const _Label('CATEGORÍAS DE EJEMPLARES',null,Colors.white),
         const SizedBox(height:12),
-        _categoryButton(context,'HEMBRAS','Hembra',const Color(0xFFFF69B4),Icons.female),
-        _categoryButton(context,'MACHOS','Macho',blue,Icons.male),
-        _categoryButton(context,'PICHONES','Pichón',const Color(0xFFFFD54F),Icons.child_care),
+        _categoryButton(context,'HEMBRAS','Hembra',blue,Icons.female),
+        _categoryButton(context,'MACHOS','Macho',red,Icons.male),
+        _categoryButton(context,'PICHONES','Pichón',const Color(0xFFFFE780),Icons.child_care),
         const SizedBox(height:6),
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.add),label:const Text('AGREGAR PALOMA'),style:FilledButton.styleFrom(backgroundColor:red,padding:const EdgeInsets.all(15)))),
       ]):PairsPage(pairs:widget.pairs,birds:widget.birds,captures:widget.captures,onSave:widget.onSave,onEdit:widget.onEdit,onEditCapture:widget.onEditCapture,onAddCapture:widget.onAddCapture,onAdd:widget.onAddPair,onAddChick:widget.onAddChick,onDelete:widget.onDeletePair))
@@ -811,7 +859,7 @@ class BirdDetail extends StatelessWidget {
     return Scaffold(backgroundColor:bg,body:Column(children:[
       const TopHeader(title:'Ficha del ejemplar',subtitle:'Información individual y actividad'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-        Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
+        Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE8DDEA))),child:Row(children:[
           GestureDetector(onTap:birdPhotos.isEmpty?null:()=>openGallery(0),child:Photo(path:bird['photo'],size:112)),const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:21)),Text('Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:12)),Text('${bird['sex']} · Activo',style:const TextStyle(color:blue,fontWeight:FontWeight.w700,fontSize:12)),
             const SizedBox(height:12),FilledButton(onPressed:()async{final changed=await onEdit(bird);if(changed&&context.mounted)Navigator.pop(context);},style:FilledButton.styleFrom(backgroundColor:blue),child:const Text('EDITAR FICHA',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold)))
@@ -887,7 +935,7 @@ class BirdCategoryPage extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final selected=birds.where((b)=>sex=='Pichón'?(b['sex']=='Pichón'||b['sex']=='Por definir'):b['sex']==sex).toList()
       ..sort((a,b)=>(a['name']??'').toString().toLowerCase().compareTo((b['name']??'').toString().toLowerCase()));
-    final color=sex=='Hembra'?const Color(0xFFFF69B4):sex=='Macho'?blue:const Color(0xFFFFD54F);
+    final color=sex=='Hembra'?blue:sex=='Macho'?blue:const Color(0xFFFFE780);
     return Scaffold(backgroundColor:bg,body:Column(children:[
       TopHeader(loftName:loftName,title:title,subtitle:'Ejemplares registrados en esta categoría'),
       Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
@@ -909,7 +957,7 @@ class CapturesPage extends StatelessWidget {
     final ordered=[...captures]..sort((a,b)=>(b['date']??'').toString().compareTo((a['date']??'').toString()));
     return Column(children:[TopHeader(loftName:loftName,title:'Capturas',subtitle:'Registro fotográfico vinculado al ejemplar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
-        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFE8DDEA))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('CAPTURAS DEL AÑO',style:TextStyle(color:navy,fontWeight:FontWeight.w900)),const SizedBox(height:5),const Text('RESUMEN ANUAL',style:TextStyle(color:muted,fontSize:12)),Text('$count',style:const TextStyle(color:blue,fontSize:30,fontWeight:FontWeight.w900))
         ])),
         const SizedBox(height:22),_Label('REGISTROS',captures.length,Colors.white),
@@ -947,14 +995,14 @@ class StatsPage extends StatelessWidget {
           _StatBox('Palomas','${birds.length}',blue),_StatBox('Machos','$males',navy),_StatBox('Hembras','$females',red),_StatBox('Capturas','$annual',blue)
         ]),
         const SizedBox(height:30),const Text('ACTIVIDAD DE CAPTURAS',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-        const SizedBox(height:14),Container(height:210,width:double.infinity,alignment:Alignment.center,padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Text(captures.isEmpty?'Las estadísticas se actualizarán cuando registres tus ejemplares y capturas.':'Tienes $annual capturas registradas este año.',textAlign:TextAlign.center,style:const TextStyle(color:muted,height:1.8)))
+        const SizedBox(height:14),Container(height:210,width:double.infinity,alignment:Alignment.center,padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFE8DDEA))),child:Text(captures.isEmpty?'Las estadísticas se actualizarán cuando registres tus ejemplares y capturas.':'Tienes $annual capturas registradas este año.',textAlign:TextAlign.center,style:const TextStyle(color:muted,height:1.8)))
       ]))
     ]));
   }
 }
 class _StatBox extends StatelessWidget {
   final String title,value;final Color color;const _StatBox(this.title,this.value,this.color);
-  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:muted,fontSize:11)),const Spacer(),Text(value,style:TextStyle(color:color,fontSize:27,fontWeight:FontWeight.w900))]));
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xFFE8DDEA))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:muted,fontSize:11)),const Spacer(),Text(value,style:TextStyle(color:color,fontSize:27,fontWeight:FontWeight.w900))]));
 }
 
 class MorePage extends StatelessWidget {
@@ -1128,8 +1176,8 @@ class _ReminderFormState extends State<ReminderForm>{
 class _GenealogyTree extends StatelessWidget {
   final Map<String,dynamic>? father,mother;final List<Map<String,dynamic>> children;
   const _GenealogyTree({required this.father,required this.mother,required this.children});
-  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFFEAF2FC),borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
-  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:[Row(children:[_parent('PADRE',father,blue),const SizedBox(width:10),_parent('MADRE',mother,red)]),const Padding(padding:EdgeInsets.symmetric(vertical:7),child:Icon(Icons.account_tree,color:muted)),const Text('DESCENDENCIA',style:TextStyle(color:navy,fontSize:10,fontWeight:FontWeight.w900)),if(children.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Sin descendencia registrada',style:TextStyle(color:muted,fontSize:11))),...children.map((b)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.flutter_dash,color:blue),title:Text('${b['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),subtitle:Text('Anillo: ${b['ring']} · ${b['sex']}',style:const TextStyle(color:muted,fontSize:10))))]));
+  Widget _parent(String label,Map<String,dynamic>? bird,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFFF4EAF8),borderRadius:BorderRadius.circular(12)),child:Column(children:[Icon(Icons.flutter_dash,color:color,size:25),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(bird==null?'Sin asignar':'${bird['name']}',textAlign:TextAlign.center,style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),Text(bird==null?'':'Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:10))])));
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFE8DDEA))),child:Column(children:[Row(children:[_parent('PADRE',father,blue),const SizedBox(width:10),_parent('MADRE',mother,red)]),const Padding(padding:EdgeInsets.symmetric(vertical:7),child:Icon(Icons.account_tree,color:muted)),const Text('DESCENDENCIA',style:TextStyle(color:navy,fontSize:10,fontWeight:FontWeight.w900)),if(children.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('Sin descendencia registrada',style:TextStyle(color:muted,fontSize:11))),...children.map((b)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.flutter_dash,color:blue),title:Text('${b['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold,fontSize:12)),subtitle:Text('Anillo: ${b['ring']} · ${b['sex']}',style:const TextStyle(color:muted,fontSize:10))))]));
 }
 
 class PairForm extends StatefulWidget {final List<Map<String,dynamic>> males,females;const PairForm({super.key,required this.males,required this.females});@override State<PairForm> createState()=>_PairFormState();}
@@ -1355,7 +1403,7 @@ class _Label extends StatelessWidget {
   @override Widget build(BuildContext context)=>Row(children:[Expanded(child:Text(title,style:TextStyle(color:color,fontWeight:FontWeight.w900,fontSize:12,letterSpacing:.5))),if(count!=null)Text('$count',style:const TextStyle(color:muted,fontWeight:FontWeight.bold))]);
 }
 class _Empty extends StatelessWidget {final String text;const _Empty(this.text);@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(vertical:18),child:Text(text,style:const TextStyle(color:muted,fontSize:12)));}
-class _InfoBox extends StatelessWidget {final Map<String,dynamic> rows;const _InfoBox({required this.rows});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFDCE4EB))),child:Column(children:rows.entries.map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[Expanded(child:Text(e.key,style:const TextStyle(color:muted,fontSize:12))),Text('${e.value}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))]))).toList()));}
+class _InfoBox extends StatelessWidget {final Map<String,dynamic> rows;const _InfoBox({required this.rows});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFE8DDEA))),child:Column(children:rows.entries.map((e)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[Expanded(child:Text(e.key,style:const TextStyle(color:muted,fontSize:12))),Text('${e.value}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))]))).toList()));}
 class HealthPage extends StatefulWidget {
   final String loftName;
   final List<Map<String,dynamic>> reminders;
@@ -1375,7 +1423,7 @@ class _HealthPageState extends State<HealthPage> {
     return Column(children:[
       TopHeader(loftName:widget.loftName,title:'Salud',subtitle:'Almanaque, tratamientos y cuidados del palomar'),
       Expanded(child:ListView(padding:const EdgeInsets.all(14),children:[
-        Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),child:const Row(children:[Icon(Icons.calendar_month,color:Colors.white,size:30),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('ALMANAQUE DEL PALOMAR',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('Selecciona un día para consultar vacunas, tratamientos y cuidados.',style:TextStyle(color:Color(0xFFD5E2F0),fontSize:11))]))])),
+        Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),child:const Row(children:[Icon(Icons.calendar_month,color:Colors.white,size:30),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('ALMANAQUE DEL PALOMAR',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('Selecciona un día para consultar vacunas, tratamientos y cuidados.',style:TextStyle(color:Color(0xFFE9DFF0),fontSize:11))]))])),
         const SizedBox(height:12),
         Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDCE4EB))),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),child:CalendarDatePicker(
           initialDate:selectedDate,
