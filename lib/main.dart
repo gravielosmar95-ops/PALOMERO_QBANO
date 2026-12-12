@@ -795,6 +795,9 @@ class BirdDetail extends StatelessWidget {
   const BirdDetail({super.key,required this.bird,required this.birds,required this.captures,required this.onSave,required this.onEdit,required this.onEditCapture,required this.onAddCapture});
   @override Widget build(BuildContext context){
     final own=captures.where((c)=>c['birdId']==bird['id']).toList();
+    final birdPhotos=((bird['photos'] as List?)??[]).map((e)=>e.toString()).where((p)=>p.isNotEmpty).toList();
+    if(birdPhotos.isEmpty && (bird['photo']??'').toString().isNotEmpty) birdPhotos.add(bird['photo'].toString());
+    void openGallery(int index)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>BirdPhotoGallery(name:bird['name'].toString(),paths:birdPhotos,initialIndex:index)));
     Map<String,dynamic>? byId(dynamic id){for(final b in birds){if(b['id']==id)return b;}return null;}
     final father=byId(bird['sireId']),mother=byId(bird['damId']);
     final children=birds.where((b)=>b['sireId']==bird['id']||b['damId']==bird['id']).toList();
@@ -802,11 +805,16 @@ class BirdDetail extends StatelessWidget {
       const TopHeader(title:'Ficha del ejemplar',subtitle:'Información individual y actividad'),
       Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
         Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFDCE4EB))),child:Row(children:[
-          Photo(path:bird['photo'],size:112),const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          GestureDetector(onTap:birdPhotos.isEmpty?null:()=>openGallery(0),child:Photo(path:bird['photo'],size:112)),const SizedBox(width:15),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('${bird['name']}',style:const TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:21)),Text('Anillo: ${bird['ring']}',style:const TextStyle(color:muted,fontSize:12)),Text('${bird['sex']} · Activo',style:const TextStyle(color:blue,fontWeight:FontWeight.w700,fontSize:12)),
             const SizedBox(height:12),FilledButton(onPressed:()async{final changed=await onEdit(bird);if(changed&&context.mounted)Navigator.pop(context);},style:FilledButton.styleFrom(backgroundColor:blue),child:const Text('EDITAR FICHA',style:TextStyle(fontSize:11,fontWeight:FontWeight.bold)))
           ]))
         ])),
+        if(birdPhotos.isNotEmpty) ...[
+          const SizedBox(height:12),
+          SizedBox(height:82,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:birdPhotos.length,separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(context,index)=>GestureDetector(onTap:()=>openGallery(index),child:Photo(path:birdPhotos[index],size:78)))),
+          const SizedBox(height:5),const Text('Toca una foto para ampliarla · Desliza para ver las demás',style:TextStyle(color:Colors.white70,fontSize:11)),
+        ],
         const SizedBox(height:22),const _Label('PEDIGRÍ',null,Colors.white),
         _GenealogyTree(father:father,mother:mother,children:children),
         const SizedBox(height:22),const _Label('DATOS DEL EJEMPLAR',null,Colors.white),
@@ -972,12 +980,14 @@ class BirdForm extends StatefulWidget {
   @override State<BirdForm> createState()=>_BirdFormState();
 }
 class _BirdFormState extends State<BirdForm>{
-  late final TextEditingController name,ring,birth,color;late String sex;String? photo,sireId,damId;
+  late final TextEditingController name,ring,birth,color;late String sex;String? photo,sireId,damId;List<String> photos=[];
   @override void dispose(){name.dispose();ring.dispose();birth.dispose();color.dispose();super.dispose();}
-  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? (widget.initialSex ?? 'Macho') : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();sireId=b == null ? widget.initialSireId : b['sireId']?.toString();damId=b == null ? widget.initialDamId : b['damId']?.toString();}
-  Future<void> takePhoto()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(x!=null){final saved=await _persistMedia(x,'bird_photos');if(saved!=null)setState(()=>photo=saved);}}
+  @override void initState(){super.initState();final b=widget.initialBird;name=TextEditingController(text:b == null ? '' : b['name']?.toString() ?? '');ring=TextEditingController(text:b == null ? '' : b['ring']?.toString() ?? '');birth=TextEditingController(text:b == null ? '' : b['birth']?.toString() ?? '');color=TextEditingController(text:b == null ? '' : b['color']?.toString() ?? '');sex=b == null ? (widget.initialSex ?? 'Macho') : b['sex']?.toString() ?? 'Macho';photo=b == null ? null : b['photo']?.toString();photos=b == null ? [] : ((b['photos'] as List?)??[]).map((e)=>e.toString()).where((p)=>p.isNotEmpty).toList();if(photos.isEmpty&&photo!=null&&photo!.isNotEmpty)photos.add(photo!);sireId=b == null ? widget.initialSireId : b['sireId']?.toString();damId=b == null ? widget.initialDamId : b['damId']?.toString();}
+  Future<void> takePhoto()async{final xs=await ImagePicker().pickMultiImage(imageQuality:90);if(xs.isNotEmpty){final saved=<String>[];for(final x in xs){final path=await _persistMedia(x,'bird_photos');if(path!=null)saved.add(path);}if(saved.isNotEmpty)setState((){photos.addAll(saved);photo??=saved.first;});}}
   @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.initialBird==null?'Agregar paloma':'Editar ficha de paloma'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    GestureDetector(onTap:takePhoto,child:Photo(path:photo,size:90)),const SizedBox(height:10),
+    GestureDetector(onTap:takePhoto,child:Column(children:[Photo(path:photo,size:90),const SizedBox(height:5),Text(photos.isEmpty?'AÑADIR FOTOS':'AÑADIR MÁS FOTOS (${photos.length})',style:const TextStyle(color:blue,fontWeight:FontWeight.bold,fontSize:10))])),
+    if(photos.isNotEmpty) SizedBox(height:66,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:photos.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(context,index)=>Stack(children:[Photo(path:photos[index],size:58),Positioned(right:0,top:0,child:GestureDetector(onTap:()=>setState((){final removed=photos.removeAt(index);if(photo==removed)photo=photos.isEmpty?null:photos.first;}),child:Container decoration:const BoxDecoration(color:red,shape:BoxShape.circle),padding:const EdgeInsets.all(3),child:const Icon(Icons.close,color:Colors.white,size:13))))]))),
+    const SizedBox(height:10),
     TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre del ejemplar')),const SizedBox(height:8),
     TextField(controller:ring,decoration:const InputDecoration(labelText:'Anillo (opcional)',hintText:'Puedes dejarlo vacío')),const SizedBox(height:8),
     DropdownButtonFormField(value:sex,decoration:const InputDecoration(labelText:'Categoría'),items:const[DropdownMenuItem(value:'Macho',child:Text('Macho')),DropdownMenuItem(value:'Hembra',child:Text('Hembra')),DropdownMenuItem(value:'Pichón',child:Text('Pichón'))],onChanged:(v)=>setState(()=>sex=v??'Macho')),
@@ -985,7 +995,7 @@ class _BirdFormState extends State<BirdForm>{
     const SizedBox(height:12),const Align(alignment:Alignment.centerLeft,child:Text('PADRES · PEDIGRÍ',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:11))),
     const SizedBox(height:8),DropdownButtonFormField<String?>(value:sireId,decoration:const InputDecoration(labelText:'Padre (macho)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Macho'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>sireId=v)),
     const SizedBox(height:8),DropdownButtonFormField<String?>(value:damId,decoration:const InputDecoration(labelText:'Madre (hembra)'),items:[const DropdownMenuItem<String?>(value:null,child:Text('Sin asignar')), ...widget.birds.where((x)=>x['sex']=='Hembra'&&x['id']!=(widget.initialBird == null ? null : widget.initialBird!['id'])).map((x)=>DropdownMenuItem<String?>(value:x['id'] as String,child:Text('${x['name']} · ${x['ring']}')))],onChanged:(v)=>setState(()=>damId=v))
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'sireId':sireId,'damId':damId});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('CANCELAR')),FilledButton(onPressed:(){if(name.text.trim().isEmpty)return;Navigator.pop(context,{...?widget.initialBird,'id':(widget.initialBird == null ? DateTime.now().microsecondsSinceEpoch.toString() : widget.initialBird!['id']),'name':name.text.trim(),'ring':ring.text.trim(),'sex':sex,'birth':birth.text,'color':color.text,'photo':photo,'photos':photos,'sireId':sireId,'damId':damId});},child:Text(widget.initialBird==null?'GUARDAR':'GUARDAR CAMBIOS'))]);
 }
 class CaptureForm extends StatefulWidget {final List<Map<String,dynamic>> birds;final Map<String,dynamic>? initialCapture;final String? initialBirdId;const CaptureForm({super.key,required this.birds,this.initialCapture,this.initialBirdId});@override State<CaptureForm> createState()=>_CaptureFormState();}
 class _CaptureFormState extends State<CaptureForm>{
@@ -1278,6 +1288,18 @@ class _VideoPreviewState extends State<VideoPreview> {
       ),
     );
   }
+}
+
+class BirdPhotoGallery extends StatefulWidget {
+  final String name;final List<String> paths;final int initialIndex;
+  const BirdPhotoGallery({super.key,required this.name,required this.paths,required this.initialIndex});
+  @override State<BirdPhotoGallery> createState()=>_BirdPhotoGalleryState();
+}
+class _BirdPhotoGalleryState extends State<BirdPhotoGallery>{
+  late final PageController controller;late int index;
+  @override void initState(){super.initState();index=widget.initialIndex;controller=PageController(initialPage:index);}
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,appBar:AppBar(backgroundColor:Colors.black,foregroundColor:Colors.white,title:Text(widget.name,style:const TextStyle(fontSize:16)),actions:[Center(child:Padding(padding:const EdgeInsets.only(right:16),child:Text('${index+1}/${widget.paths.length}',style:const TextStyle(color:Colors.white70))))]),body:PageView.builder(controller:controller,itemCount:widget.paths.length,onPageChanged:(v)=>setState(()=>index=v),itemBuilder:(context,i)=>Center(child:InteractiveViewer(minScale:1,maxScale:5,panEnabled:true,scaleEnabled:true,child:Image.file(File(widget.paths[i]),fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image,color:Colors.white54,size:60))))));
 }
 
 class Photo extends StatelessWidget {
