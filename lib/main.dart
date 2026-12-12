@@ -32,7 +32,7 @@ Future<void> _initAlarms() async {
   );
   await alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
     const AndroidNotificationChannel(
-      'palomero_health_alarm_clock_v2',
+      'palomero_health_alarm_clock_v3',
       'Alarmas del palomar',
       description: 'Alarmas del almanaque y cuidados del palomar',
       importance: Importance.max,
@@ -84,7 +84,7 @@ Future<void> _scheduleReminder(Map<String, dynamic> r) async {
     tz.TZDateTime.from(dt.toUtc(), tz.UTC),
     const NotificationDetails(
       android: AndroidNotificationDetails(
-        'palomero_health_alarm_clock_v2',
+        'palomero_health_alarm_clock_v3',
         'Alarmas del palomar',
         channelDescription: 'Sonido de despertador para los cuidados del palomar',
         importance: Importance.max,
@@ -94,6 +94,12 @@ Future<void> _scheduleReminder(Map<String, dynamic> r) async {
         sound: RawResourceAndroidNotificationSound('palomero_alarm'),
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
+        fullScreenIntent: true,
+        visibility: NotificationVisibility.public,
+        ongoing: true,
+        autoCancel: false,
+        showWhen: true,
+        ticker: 'Alarma de PALOMERO QBANO',
         actions: <AndroidNotificationAction>[
           AndroidNotificationAction('STOP_ALARM', 'DETENER', showsUserInterface: false, cancelNotification: true),
         ],
