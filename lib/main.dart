@@ -120,10 +120,17 @@ Future<String?> _persistMedia(XFile? file, String folder) async {
   final root = await getApplicationDocumentsDirectory();
   final dir = Directory('${root.path}/$folder');
   await dir.create(recursive: true);
-  final dot = file.path.lastIndexOf('.');
-  final ext = dot >= 0 ? file.path.substring(dot) : '';
-  final target = File('${dir.path}/${DateTime.now().microsecondsSinceEpoch}$ext');
-  await File(file.path).copy(target.path);
+  final sourceName = file.name.isNotEmpty ? file.name : file.path;
+  final dot = sourceName.lastIndexOf('.');
+  final extension = dot >= 0 ? sourceName.substring(dot).toLowerCase() : '';
+  final safeExtension = extension.length >= 2 && extension.length <= 6
+      ? extension
+      : (folder.contains('video') ? '.mp4' : '.jpg');
+  final target = File('${dir.path}/${DateTime.now().microsecondsSinceEpoch}$safeExtension');
+  await target.writeAsBytes(await file.readAsBytes(), flush: true);
+  if (!await target.exists() || await target.length() == 0) {
+    throw FileSystemException('El archivo no se guardó correctamente.', target.path);
+  }
   return target.path;
 }
 
