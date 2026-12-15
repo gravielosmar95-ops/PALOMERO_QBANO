@@ -30,6 +30,22 @@ jobs:
       - name: Crear proyecto Android
         run: flutter create . --platforms=android
 
+      - name: Instalar Android SDK 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Configurar compileSdk 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/build.gradle.kts')
+          s = p.read_text()
+          s = s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
+          p.write_text(s)
+          print('compileSdk configurado en Android 36')
+          PY
+
       - name: Configurar permisos de alarmas Android
         run: |
           python3 - <<'PY'
