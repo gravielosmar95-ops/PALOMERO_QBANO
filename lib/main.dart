@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -281,6 +282,125 @@ Future<void> _exportPalomeroBackup(BuildContext context, Map<String,dynamic> dat
     }
   }
 }
+
+Future<void> _importPalomeroBackup(
+  BuildContext context,
+  Future<void> Function(Map<String, dynamic>) onRestore,
+) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Restaurar copia de seguridad'),
+      content: const Text(
+        'La restauración reemplazará los registros actuales por los de la copia. '
+        'Asegúrate de conservar una copia de los datos actuales antes de continuar.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCELAR')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CONTINUAR')),
+      ],
+    ),
+  );
+  if (confirm != true || !context.mounted) return;
+
+  try {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final bytes = picked.files.single.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      throw Exception('No se pudo leer el archivo ZIP seleccionado.');
+    }
+
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final entries = <String, ArchiveFile>{};
+    for (final entry in archive.files) {
+      if (!entry.isFile) continue;
+      var name = entry.name.replaceAll('\\\\', '/');
+      while (name.startsWith('/')) { name = name.substring(1); }
+      if (name.startsWith('PALOMERO_QBANO/')) {
+        name = name.substring('PALOMERO_QBANO/'.length);
+      }
+      if (name.isEmpty || name.split('/').contains('..')) continue;
+      entries[name] = entry;
+    }
+
+    ArchiveFile? dataEntry;
+    for (final entry in entries.entries) {
+      if (entry.key == 'Registros/datos_palomero.json' ||
+          entry.key.endsWith('/Registros/datos_palomero.json')) {
+        dataEntry = entry.value;
+        break;
+      }
+    }
+    if (dataEntry == null) {
+      throw Exception('El ZIP no contiene Registros/datos_palomero.json. No parece una copia válida de PALOMERO QBANO.');
+    }
+
+    final decoded = jsonDecode(utf8.decode(dataEntry.content as List<int>));
+    if (decoded is! Map) {
+      throw Exception('El archivo de datos de la copia no tiene un formato válido.');
+    }
+    final restored = Map<String, dynamic>.from(decoded);
+    for (final key in ['birds', 'pairs', 'captures', 'reminders']) {
+      if (restored[key] != null && restored[key] is! List) {
+        throw Exception('La sección "$key" de la copia está dañada.');
+      }
+      restored[key] ??= <dynamic>[];
+    }
+
+    final root = await getApplicationDocumentsDirectory();
+    final mediaRoot = Directory('${root.path}/PALOMERO_QBANO_RESTAURADO');
+    await mediaRoot.create(recursive: true);
+    final restoredPaths = <String, String>{};
+    for (final entry in entries.entries) {
+      final relative = entry.key;
+      if (!(relative.startsWith('Fotos/') ||
+            relative.startsWith('Videos/') ||
+            relative.startsWith('Logo/'))) {
+        continue;
+      }
+      final safeParts = relative.split('/');
+      if (safeParts.any((part) => part.isEmpty || part == '.' || part == '..')) continue;
+      final output = File('${mediaRoot.path}/$relative');
+      await output.parent.create(recursive: true);
+      await output.writeAsBytes(entry.value.content as List<int>, flush: true);
+      restoredPaths[relative] = output.path;
+    }
+
+    dynamic remapMedia(dynamic value) {
+      if (value is Map) {
+        return value.map((key, val) => MapEntry(key.toString(), remapMedia(val)));
+      }
+      if (value is List) return value.map(remapMedia).toList();
+      if (value is String) {
+        final normalized = value.replaceAll('\\\\', '/').replaceFirst(RegExp(r'^PALOMERO_QBANO/'), '');
+        return restoredPaths[normalized] ?? value;
+      }
+      return value;
+    }
+
+    final dataWithMedia = Map<String, dynamic>.from(remapMedia(restored) as Map);
+    await onRestore(dataWithMedia);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(
+        'Copia restaurada: ${(dataWithMedia['birds'] as List).length} palomas, '
+        '${(dataWithMedia['captures'] as List).length} capturas y archivos multimedia recuperados.',
+      )),
+    );
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo importar la copia: $e')),
+      );
+    }
+  }
+}
+
 
 
 const List<int> _activationSalt = <int>[
@@ -571,6 +691,15 @@ class _AppShellState extends State<AppShell> {
   List<Map<String,dynamic>> get pairs => (data['pairs'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   List<Map<String,dynamic>> get captures => (data['captures'] as List).map((e)=>Map<String,dynamic>.from(e)).toList();
   Future<void> save() async { final p=await SharedPreferences.getInstance(); await p.setString('palomero_qbano_data_v2',jsonEncode(data)); if(mounted)setState((){}); }
+  Future<void> importBackup() async {
+    await _importPalomeroBackup(context, (restored) async {
+      data
+        ..clear()
+        ..addAll(restored);
+      await save();
+      await _refreshReminderAlarms();
+    });
+  }
   Future<void> addBird() async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(birds:birds)); if(v!=null){data['birds']=[...birds,v];await save();} }
   Future<bool> editBird(Map<String,dynamic> bird) async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>BirdForm(initialBird:bird,birds:birds)); if(v==null)return false; data['birds']=birds.map((b)=>b['id']==bird['id']?v:b).toList(); await save(); return true; }
   Future<bool> editCapture(Map<String,dynamic> capture) async { final v=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>CaptureForm(birds:birds,initialCapture:capture)); if(v==null)return false; data['captures']=captures.map((c)=>c['id']==capture['id']?v:c).toList(); await save(); return true; }
@@ -626,7 +755,7 @@ class _AppShellState extends State<AppShell> {
       CapturesPage(loftName:loftName,captures:captures,birds:birds,onAdd:addCapture,onEdit:editCapture),
       StatsPage(loftName:loftName,birds:birds,captures:captures),
       HealthPage(loftName:loftName,reminders:(data['reminders'] as List).map((e)=>Map<String,dynamic>.from(e)).toList(),onAdd:addReminder,onEdit:editReminder,onDelete:deleteReminder),
-      MorePage(loftName:loftName,data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();},onExport:()=>_exportPalomeroBackup(context,data)),
+      MorePage(loftName:loftName,data:data,onStats:()=>setState(()=>tab=3),onName:(s)async{data['loft']=s;await save();},onExport:()=>_exportPalomeroBackup(context,data),onImport:importBackup),
     ];
     return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
       bottomNavigationBar:NavigationBar(backgroundColor:navy,indicatorColor:blue.withOpacity(.24),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),
@@ -1007,14 +1136,15 @@ class _StatBox extends StatelessWidget {
 
 class MorePage extends StatelessWidget {
   final String loftName;
-  final Map<String,dynamic> data;final VoidCallback onStats;final ValueChanged<String> onName;final VoidCallback onExport;
-  const MorePage({super.key,this.loftName='TEAM CERRAO',required this.data,required this.onStats,required this.onName,required this.onExport});
+  final Map<String,dynamic> data;final VoidCallback onStats;final ValueChanged<String> onName;final VoidCallback onExport;final VoidCallback onImport;
+  const MorePage({super.key,this.loftName='TEAM CERRAO',required this.data,required this.onStats,required this.onName,required this.onExport,required this.onImport});
   @override Widget build(BuildContext context)=>Column(children:[
     TopHeader(loftName:loftName,title:'Configuración',subtitle:'Personaliza la información de tu palomar'),
     Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[
       _SettingTile(icon:Icons.image_outlined,title:'Cambiar logo del palomar',onTap:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90);if(x!=null){final saved=await _persistMedia(x,'loft_logo');if(saved!=null){data['logo']=saved;onName(data['loft']??'TEAM CERRAO');}}}),
       _SettingTile(icon:Icons.save_outlined,title:'Copias de seguridad',onTap:()=>_info(context,'Los datos se guardan automáticamente en este dispositivo.')),
       _SettingTile(icon:Icons.folder_zip_outlined,title:'Exportar todo (fotos, vídeos y datos)',onTap:onExport),
+      _SettingTile(icon:Icons.restore_page_outlined,title:'Importar copia ZIP (restaurar datos, fotos y vídeos)',onTap:onImport),
       _SettingTile(icon:Icons.settings,title:'Preferencias de la aplicación',onTap:()=>_info(context,'Preferencias de PALOMERO QBANO.')),
       _SettingTile(icon:Icons.info_outline,title:'Acerca de PALOMERO QBANO',onTap:()=>showAboutDialog(context:context,applicationName:'PALOMERO QBANO',applicationVersion:'1.0.0',children:const[Text('Tu palomar, organizado.')])),
       const SizedBox(height:12),ListTile(leading:const Icon(Icons.bar_chart,color:blue),title:const Text('Estadísticas',style:TextStyle(color:navy,fontWeight:FontWeight.bold)),trailing:const Icon(Icons.chevron_right),onTap:onStats)
