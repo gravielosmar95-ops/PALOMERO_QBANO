@@ -30,13 +30,16 @@ jobs:
       - name: Crear proyecto Android
         run: flutter create . --platforms=android
 
-      - name: Configurar Android SDK 36
+      - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 12266719
-          packages: |
-            platforms;android-36
-            build-tools;36.0.0
+
+      - name: Instalar plataforma y herramientas Android 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36"
+          sdkmanager "build-tools;36.0.0"
 
       - name: Configurar compileSdk 36
         run: |
