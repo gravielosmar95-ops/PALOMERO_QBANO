@@ -324,7 +324,7 @@ Future<void> _importPalomeroBackup(
     final entries = <String, ArchiveFile>{};
     for (final entry in archive.files) {
       if (!entry.isFile) continue;
-      var name = entry.name.replaceAll('\\\\', '/');
+      var name = entry.name.replaceAll('\\', '/');
       while (name.startsWith('/')) { name = name.substring(1); }
       if (name.startsWith('PALOMERO_QBANO/')) {
         name = name.substring('PALOMERO_QBANO/'.length);
@@ -382,7 +382,7 @@ Future<void> _importPalomeroBackup(
       }
       if (value is List) return value.map(remapMedia).toList();
       if (value is String) {
-        final normalized = value.replaceAll('\\\\', '/').replaceFirst(RegExp(r'^PALOMERO_QBANO/'), '');
+        final normalized = value.replaceAll('\\', '/').replaceFirst(RegExp(r'^PALOMERO_QBANO/'), '');
         return restoredPaths[normalized] ?? value;
       }
       return value;
