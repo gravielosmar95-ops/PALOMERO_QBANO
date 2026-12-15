@@ -237,7 +237,12 @@ Future<void> _exportPalomeroBackup(BuildContext context, Map<String,dynamic> dat
       mediaPaths[rawPath]=relative;
     }
     for(final bird in (data['birds'] as List? ?? [])) {
-      if(bird is Map) await addMedia(bird['photo'],'Fotos/Palomas');
+      if(bird is Map) {
+        await addMedia(bird['photo'],'Fotos/Palomas');
+        for(final extraPhoto in (bird['photos'] as List? ?? [])) {
+          await addMedia(extraPhoto,'Fotos/Palomas');
+        }
+      }
     }
     for(final capture in (data['captures'] as List? ?? [])) {
       if(capture is Map) {
