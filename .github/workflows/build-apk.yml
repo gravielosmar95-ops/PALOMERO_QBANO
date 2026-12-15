@@ -124,6 +124,29 @@ jobs:
       - name: Preparar dependencias
         run: flutter pub get
 
+      - name: Ajustar compileSdk de complementos Android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path.home() / '.pub-cache' / 'hosted' / 'pub.dev'
+          changed = []
+          for gradle in root.glob('*/android/build.gradle'):
+              s = gradle.read_text()
+              updated = re.sub(r'(compileSdkVersion\\s+)(\\d+)', r'\\g<1>36', s)
+              updated = re.sub(r'(compileSdk\\s*=\\s*)(\\d+)', r'\\g<1>36', updated)
+              if updated != s:
+                  gradle.write_text(updated)
+                  changed.append(str(gradle))
+          for gradle in root.glob('*/android/build.gradle.kts'):
+              s = gradle.read_text()
+              updated = re.sub(r'(compileSdk\\s*=\\s*)(\\d+)', r'\\g<1>36', s)
+              if updated != s:
+                  gradle.write_text(updated)
+                  changed.append(str(gradle))
+          print('Complementos ajustados a Android API 36:', changed)
+          PY
+
       - name: Generar icono Android de PALOMERO QBANO
         run: dart run flutter_launcher_icons
 
