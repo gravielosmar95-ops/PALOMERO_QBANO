@@ -30,6 +30,9 @@ jobs:
       - name: Crear proyecto Android
         run: flutter create . --platforms=android
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Instalar Android SDK 36
         run: |
           yes | sdkmanager --licenses >/dev/null
