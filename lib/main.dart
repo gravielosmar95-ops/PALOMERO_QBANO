@@ -23,24 +23,46 @@ const line = Color(0xFF684080);
 final alarmPlugin = FlutterLocalNotificationsPlugin();
 Future<void> _initAlarms() async {
   tzdata.initializeTimeZones();
+  try {
+    tz.setLocalLocation(tz.getLocation(tz.local.name));
+  } catch (_) {}
+
   await alarmPlugin.initialize(
-    const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+    const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    ),
     onDidReceiveNotificationResponse: (response) async {
       if (response.actionId == 'STOP_ALARM' && response.id != null) {
         await alarmPlugin.cancel(response.id!);
       }
     },
   );
-  await alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
-    const AndroidNotificationChannel(
-      'palomero_health_alarm_clock_v6',
-      'Alarmas del palomar',
-      description: 'Alarmas del almanaque y cuidados del palomar',
-      importance: Importance.max,
-      sound: RawResourceAndroidNotificationSound('palomero_alarm'),
-      audioAttributesUsage: AudioAttributesUsage.alarm,
-    ),
-  );
+
+  final androidPlugin =
+      alarmPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  if (androidPlugin != null) {
+    // Borrar canales antiguos para que Android cree de nuevo el canal con sonido
+    try {
+      await androidPlugin.deleteNotificationChannel('palomero_health_alarm_clock_v5');
+      await androidPlugin.deleteNotificationChannel('palomero_health_alarm_clock_v6');
+    } catch (_) {}
+
+    // Canal v7: ID nuevo obliga a Android a crear el canal otra vez
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'palomero_health_alarm_clock_v7',
+        'Alarmas del palomar',
+        description: 'Alarmas con sonido del almanaque y cuidados',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('palomero_alarm'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        enableVibration: true,
+        showBadge: true,
+      ),
+    );
+  }
 }
 Future<bool> _requestAlarmPermissions(BuildContext context) async {
   if (!Platform.isAndroid) return true;
@@ -85,7 +107,7 @@ Future<void> _scheduleReminder(Map<String, dynamic> r) async {
     tz.TZDateTime.from(dt, tz.local),
     const NotificationDetails(
       android: AndroidNotificationDetails(
-        'palomero_health_alarm_clock_v6',
+        'palomero_health_alarm_clock_v7',
         'Alarmas del palomar',
         channelDescription: 'Sonido de despertador para los cuidados del palomar',
         importance: Importance.max,
@@ -102,7 +124,12 @@ Future<void> _scheduleReminder(Map<String, dynamic> r) async {
         showWhen: true,
         ticker: 'Alarma de PALOMERO QBANO',
         actions: <AndroidNotificationAction>[
-          AndroidNotificationAction('STOP_ALARM', 'DETENER', showsUserInterface: false, cancelNotification: true),
+          AndroidNotificationAction(
+            'STOP_ALARM',
+            'DETENER',
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
         ],
       ),
     ),
@@ -312,20 +339,34 @@ Future<void> _importPalomeroBackup(
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
-      withData: true,
+      withData: false, // leer por ruta (más fiable con ZIP grandes)
     );
     if (picked == null || picked.files.isEmpty) return;
-    final bytes = picked.files.single.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      throw Exception('No se pudo leer el archivo ZIP seleccionado.');
+
+    final path = picked.files.single.path;
+    if (path == null || path.isEmpty) {
+      throw Exception('No se pudo obtener la ruta del archivo ZIP.');
+    }
+
+    final zipFile = File(path);
+    if (!await zipFile.exists()) {
+      throw Exception('El archivo ZIP no existe o no se puede leer.');
+    }
+    final bytes = await zipFile.readAsBytes();
+    if (bytes.isEmpty) {
+      throw Exception('El archivo ZIP está vacío.');
     }
 
     final archive = ZipDecoder().decodeBytes(bytes);
     final entries = <String, ArchiveFile>{};
+
     for (final entry in archive.files) {
       if (!entry.isFile) continue;
       var name = entry.name.replaceAll('\\', '/');
-      while (name.startsWith('/')) { name = name.substring(1); }
+      while (name.startsWith('/')) {
+        name = name.substring(1);
+      }
+      // Quitar el prefijo raíz si existe
       if (name.startsWith('PALOMERO_QBANO/')) {
         name = name.substring('PALOMERO_QBANO/'.length);
       }
@@ -333,16 +374,23 @@ Future<void> _importPalomeroBackup(
       entries[name] = entry;
     }
 
+    // Buscar el JSON principal de forma flexible
     ArchiveFile? dataEntry;
-    for (final entry in entries.entries) {
-      if (entry.key == 'Registros/datos_palomero.json' ||
-          entry.key.endsWith('/Registros/datos_palomero.json')) {
-        dataEntry = entry.value;
+    for (final key in entries.keys) {
+      final lower = key.toLowerCase();
+      if (lower == 'registros/datos_palomero.json' ||
+          lower.endsWith('/registros/datos_palomero.json') ||
+          lower.endsWith('datos_palomero.json')) {
+        dataEntry = entries[key];
         break;
       }
     }
     if (dataEntry == null) {
-      throw Exception('El ZIP no contiene Registros/datos_palomero.json. No parece una copia válida de PALOMERO QBANO.');
+      final available = entries.keys.take(15).join(', ');
+      throw Exception(
+        'El ZIP no contiene Registros/datos_palomero.json.\n'
+        'Archivos encontrados: $available',
+      );
     }
 
     final decoded = jsonDecode(utf8.decode(dataEntry.content as List<int>));
@@ -357,23 +405,93 @@ Future<void> _importPalomeroBackup(
       restored[key] ??= <dynamic>[];
     }
 
+    // Restaurar archivos multimedia
     final root = await getApplicationDocumentsDirectory();
     final mediaRoot = Directory('${root.path}/PALOMERO_QBANO_RESTAURADO');
+    if (await mediaRoot.exists()) {
+      // Limpiar carpeta anterior de restauración para evitar basura
+      try {
+        await mediaRoot.delete(recursive: true);
+      } catch (_) {}
+    }
     await mediaRoot.create(recursive: true);
-    final restoredPaths = <String, String>{};
+
+    final restoredPaths = <String, String>{}; // relative -> absolute local
+    final byFileName = <String, String>{}; // solo nombre de archivo -> absolute
+
     for (final entry in entries.entries) {
       final relative = entry.key;
-      if (!(relative.startsWith('Fotos/') ||
-            relative.startsWith('Videos/') ||
-            relative.startsWith('Logo/'))) {
+      final lower = relative.toLowerCase();
+      if (!(lower.startsWith('fotos/') ||
+          lower.startsWith('videos/') ||
+          lower.startsWith('logo/'))) {
         continue;
       }
       final safeParts = relative.split('/');
-      if (safeParts.any((part) => part.isEmpty || part == '.' || part == '..')) continue;
+      if (safeParts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+        continue;
+      }
+
       final output = File('${mediaRoot.path}/$relative');
       await output.parent.create(recursive: true);
-      await output.writeAsBytes(entry.value.content as List<int>, flush: true);
+      final content = entry.value.content;
+      if (content is List<int>) {
+        await output.writeAsBytes(content, flush: true);
+      } else {
+        continue;
+      }
+      if (!await output.exists() || await output.length() == 0) continue;
+
       restoredPaths[relative] = output.path;
+      restoredPaths[relative.replaceAll('\\', '/')] = output.path;
+      // También indexar solo por nombre de archivo
+      final fileName = safeParts.last;
+      byFileName[fileName] = output.path;
+      byFileName[fileName.toLowerCase()] = output.path;
+    }
+
+    // Remapeo robusto de rutas de medios
+    String? resolveMediaPath(String original) {
+      if (original.isEmpty) return original;
+      var normalized = original.replaceAll('\\', '/');
+
+      // Quitar prefijos comunes
+      for (final prefix in [
+        'PALOMERO_QBANO/',
+        'PALOMERO_QBANO_RESTAURADO/',
+      ]) {
+        if (normalized.startsWith(prefix)) {
+          normalized = normalized.substring(prefix.length);
+        }
+      }
+
+      // 1. Coincidencia exacta de ruta relativa
+      if (restoredPaths.containsKey(normalized)) {
+        return restoredPaths[normalized];
+      }
+
+      // 2. Buscar si la ruta termina con alguna de las claves relativas
+      for (final entry in restoredPaths.entries) {
+        if (normalized.endsWith(entry.key) || entry.key.endsWith(normalized)) {
+          return entry.value;
+        }
+      }
+
+      // 3. Coincidencia solo por nombre de archivo
+      final fileName = normalized.split('/').last;
+      if (byFileName.containsKey(fileName)) {
+        return byFileName[fileName];
+      }
+      if (byFileName.containsKey(fileName.toLowerCase())) {
+        return byFileName[fileName.toLowerCase()];
+      }
+
+      // 4. Si ya es una ruta absoluta que existe en el dispositivo, dejarla
+      try {
+        if (File(original).existsSync()) return original;
+      } catch (_) {}
+
+      return original; // no se pudo mapear, se deja el valor original
     }
 
     dynamic remapMedia(dynamic value) {
@@ -382,25 +500,48 @@ Future<void> _importPalomeroBackup(
       }
       if (value is List) return value.map(remapMedia).toList();
       if (value is String) {
-        final normalized = value.replaceAll('\\', '/').replaceFirst(RegExp(r'^PALOMERO_QBANO/'), '');
-        return restoredPaths[normalized] ?? value;
+        // Solo intentar remapear si parece una ruta de foto/vídeo
+        final lower = value.toLowerCase();
+        if (lower.contains('.jpg') ||
+            lower.contains('.jpeg') ||
+            lower.contains('.png') ||
+            lower.contains('.webp') ||
+            lower.contains('.mp4') ||
+            lower.contains('.mov') ||
+            lower.contains('fotos/') ||
+            lower.contains('videos/') ||
+            lower.contains('/data/') ||
+            lower.contains('palomero')) {
+          return resolveMediaPath(value);
+        }
       }
       return value;
     }
 
     final dataWithMedia = Map<String, dynamic>.from(remapMedia(restored) as Map);
     await onRestore(dataWithMedia);
+
     if (!context.mounted) return;
+    final birdsCount = (dataWithMedia['birds'] as List?)?.length ?? 0;
+    final capturesCount = (dataWithMedia['captures'] as List?)?.length ?? 0;
+    final mediaCount = restoredPaths.length;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(
-        'Copia restaurada: ${(dataWithMedia['birds'] as List).length} palomas, '
-        '${(dataWithMedia['captures'] as List).length} capturas y archivos multimedia recuperados.',
-      )),
+      SnackBar(
+        content: Text(
+          'Copia restaurada: $birdsCount palomas, $capturesCount capturas, '
+          '$mediaCount archivos multimedia.',
+        ),
+        duration: const Duration(seconds: 4),
+      ),
     );
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo importar la copia: $e')),
+        SnackBar(
+          content: Text('No se pudo importar la copia: $e'),
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }
